@@ -139,7 +139,8 @@ const pcbBoard = {
   type: 'pcb-board', title: 'PCB (rectangle)', category: 'PCB', prefix: 'PCB', views: ['pcb'], pcbBoard: true,
   description: 'The circuit board outline. Resize it in the Inspector; the Gerber export uses it as the board edge.',
   keywords: 'pcb board outline edge',
-  props: [{ key: 'width', label: 'Width (mm)', kind: 'number', default: 80, min: 10, max: 400 }, { key: 'height', label: 'Height (mm)', kind: 'number', default: 50, min: 10, max: 400 }],
+  props: [{ key: 'width', label: 'Width (mm)', kind: 'number', default: 80, min: 10, max: 400 }, { key: 'height', label: 'Height (mm)', kind: 'number', default: 50, min: 10, max: 400 },
+    { key: 'fill', label: 'Ground fill', kind: 'select', default: 'None', options: ['None', 'Top', 'Bottom', 'Both'], help: 'Copper pour connected to the net below' }, { key: 'fillNet', label: 'Fill net', kind: 'text', default: 'GND' }],
   value: p => `${p.width}×${p.height}mm`,
   pins: [],
   pcb(p) {

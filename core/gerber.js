@@ -2,6 +2,8 @@
 import { getDef, geom } from './library.js';
 import { partInView, placement, wirePoints, partBox } from './model.js';
 import { xform } from './util.js';
+import { fillSettings, copperItems, FILL_CLEARANCE } from './fill.js';
+import { computeNets } from './netlist.js';
 
 // ───────── tiny stroke font for silkscreen labels (grid 4×6, y up) ─────────
 const FONT = {
@@ -121,6 +123,20 @@ export function gerberFiles(doc, base = 'board') {
   }
   const toXY = ([x, y]) => [x - bx[0], bx[1] + bx[3] - y];
   const L = { GTL: new Gerber('Top copper', toXY), GBL: new Gerber('Bottom copper', toXY), GTS: new Gerber('Top soldermask', toXY), GBS: new Gerber('Bottom soldermask', toXY), GTO: new Gerber('Top silkscreen', toXY), GKO: new Gerber('Board outline', toXY) };
+  // ground fill: copper region first, then clear (LPC) other nets with clearance, then draw normally (LPD)
+  const fs = fillSettings(doc);
+  if (fs) {
+    const { pads, traces } = copperItems(doc, computeNets(doc), fs.net);
+    const [x, y, w, h] = fs.box;
+    for (const layer of fs.layers) {
+      const g = L[layer === 'top' ? 'GTL' : 'GBL'];
+      const pts = [[x + 3, y + 3], [x + w - 3, y + 3], [x + w - 3, y + h - 3], [x + 3, y + h - 3], [x + 3, y + 3]];
+      g.body.push('G36*', `${g.coord(pts[0])}D02*`, ...pts.slice(1).map(p => `${g.coord(p)}D01*`), 'G37*', '%LPC*%');
+      for (const p of pads) if (!p.same) g.flash(padDef({ ...p, shape: p.hole ? 'circle' : p.shape }, 0, 2 * FILL_CLEARANCE), p.pos);
+      for (const t of traces) if (!t.same && t.layer === layer) g.stroke(t.width + 2 * FILL_CLEARANCE, t.pts);
+      g.body.push('%LPD*%');
+    }
+  }
   const drills = new Map(); // dia → [[x,y]]
   const addDrill = (d, p) => { const k = d.toFixed(1); if (!drills.has(k)) drills.set(k, []); drills.get(k).push(toXY(p)); };
 

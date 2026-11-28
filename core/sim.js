@@ -282,6 +282,7 @@ export function simulate(doc, nc = computeNets(doc)) {
     if (def.simState) { try { st = def.simState(props, r); } catch { st = null; } }
     parts[part.id] = { state: st, v: r.v, i: r.i };
     explain(part, def, props, r, st, els, warnings, V);
+    if (def.simWarn) { try { const m = def.simWarn(props, r, st); if (m) warnings.push({ part: part.id, label: part.label, level: m.level || 'warn', msg: `${part.label}: ${m.msg}` }); } catch { /* ignore */ } }
   }
   if (!groundRoot && elements.some(e => e.t === 'V')) warnings.push({ level: 'info', msg: 'No ground reference found — voltages are measured relative to an arbitrary point.' });
 

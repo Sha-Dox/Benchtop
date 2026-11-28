@@ -2,10 +2,10 @@
 import * as D from '../draw.js';
 const { rect, circle, text, line, path } = D;
 
-const IO_OPTIONS = ['INPUT', 'HIGH', 'LOW', 'INPUT_PULLUP'];
+export const IO_OPTIONS = ['INPUT', 'HIGH', 'LOW', 'INPUT_PULLUP'];
 
 // Simulation for a dev board: supply pins are sources, IO pins follow the per-pin mode table (props.io).
-function mcuSim({ supplies, gnd, io, logic }) {
+export function mcuSim({ supplies, gnd, io, logic }) {
   return (p) => {
     const el = [];
     const g = gnd[0];
@@ -21,7 +21,7 @@ function mcuSim({ supplies, gnd, io, logic }) {
   };
 }
 
-function mcuState(io, logic, analog = []) {
+export function mcuState(io, logic, analog = []) {
   return (p, r) => {
     const reads = {};
     for (const pin of io) {
@@ -41,7 +41,7 @@ function mcuState(io, logic, analog = []) {
 
 const pinKind = (name) => /^GND/.test(name) ? 'gnd' : /^(5V|3V3|3\.3V|VIN|VBUS|VSYS|IOREF|VCC)$/.test(name) ? 'power' : /^(NC)$/.test(name) ? 'nc' : 'io';
 
-function pinList(names, descs = {}) {
+export function pinList(names, descs = {}) {
   return names.map(id => ({ id, name: id.replace(/(GND)\d+$/, '$1').replace(/(RST|RESET)\d$/, '$1'), kind: pinKind(id), desc: descs[id] || defaultDesc(id) }));
 }
 function defaultDesc(id) {

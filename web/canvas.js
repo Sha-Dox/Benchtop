@@ -4,6 +4,7 @@ import { getDef, geom, pinsOf, defaultProps } from '/core/library.js';
 import { partInView, placement, partBox, wirePoints, pinPos, partsOnBreadboard, endPos } from '/core/model.js';
 import { partInner, partLabelSVG, wireSVG, ratsnestSVG, noteSVG, junctions, partOrder, DEFS } from '/core/render.js';
 import { connectedInView, splitKey } from '/core/netlist.js';
+import { fillSVG } from '/core/fill.js';
 import { autoWireColor } from '/core/agent.js';
 import { transformAttr, xform, snap, dist, distToSeg, esc, r2, formatValue, uid, clone } from '/core/util.js';
 
@@ -141,7 +142,7 @@ export class Canvas {
       const s = wireSVG(doc, w, { selected: S.sel.wires.has(w.id), ends: this.wireEnds(doc, w), dim: v === 'pcb' && (w.layer || 'top') !== S.pcbLayer });
       if (v === 'pcb' && w.layer === 'bottom') bottom += s; else top += s;
     }
-    this.L.wiresB.innerHTML = bottom;
+    this.L.wiresB.innerHTML = (v === 'pcb' && S.nc && !this.drag ? fillSVG(doc, S.nc) : '') + bottom;
     this.L.wires.innerHTML = top;
     this.L.junc.innerHTML = v === 'sch' ? junctions(doc).map(j => `<circle cx="${r2(j[0])}" cy="${r2(j[1])}" r="1.9" fill="#1d2433" pointer-events="none"/>`).join('') : '';
     // in PCB view traces should sit above the footprints but the bottom layer below the top one

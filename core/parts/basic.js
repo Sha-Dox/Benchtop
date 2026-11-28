@@ -13,6 +13,7 @@ export const LED_COLORS = {
   Blue: { fill: '#2f6fe0', glow: '#4f8dff', vf: 3.1 },
   White: { fill: '#eef2f6', glow: '#ffffff', vf: 3.1 },
   Purple: { fill: '#8a3fe0', glow: '#b06bff', vf: 3.2 },
+  Infrared: { fill: '#4a4f5a', glow: '#b9a3ff', vf: 1.25 },
 };
 
 function glow(cx, cy, r, color, b) {

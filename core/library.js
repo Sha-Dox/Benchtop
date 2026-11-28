@@ -4,10 +4,11 @@ import ics from './parts/ics.js';
 import boards from './parts/boards.js';
 import modules from './parts/modules.js';
 import boards2 from './parts/boards2.js';
+import extra from './parts/extra.js';
 
 export const CATEGORIES = ['Breadboards', 'Basic', 'Input', 'Output', 'Displays', 'Power', 'Microcontrollers', 'ICs', 'Modules', 'Connectors', 'Tools', 'Schematic', 'PCB'];
 
-const ALL = [...boards2, ...basic, ...ics, ...boards, ...modules];
+const ALL = [...boards2, ...basic, ...ics, ...boards, ...modules, ...extra];
 export const LIB = {};
 for (const d of ALL) {
   if (LIB[d.type]) throw new Error('duplicate part type ' + d.type);

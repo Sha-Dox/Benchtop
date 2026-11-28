@@ -10,7 +10,7 @@ function kindFor(name) {
 }
 
 // spec: {type,title,ids,names,descs,color,width,height,art(x0,y0,w,h),sim,simState,overlay,...}
-function module(spec) {
+export function module(spec) {
   const ids = spec.ids, names = spec.names || {};
   const pitch = spec.pitch || 10;
   return {

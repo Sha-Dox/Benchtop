@@ -186,6 +186,14 @@ await test('gerber + drill output is well-formed and zips', () => {
   const z = zip(f);
   assert.equal(z[0], 0x50); assert.equal(z[1], 0x4b);
 });
+await test('ground fill renders and is written to Gerber with clearances', () => {
+  const t = TEMPLATES.button.build();
+  const board = Object.values(t.parts).find(p => p.type === 'pcb-board');
+  const d = applyOps(t, [{ op: 'updatePart', id: board.id, props: { fill: 'Both' } }]).doc;
+  assert.match(renderView(d, 'pcb', {}), /copper-fill/);
+  const f = gerberFiles(d, 'b');
+  assert.match(f['b.GTL'], /G36\*[\s\S]*G37\*[\s\S]*%LPC\*%[\s\S]*%LPD\*%/);
+});
 await test('svg render, SPICE and BOM', () => {
   const t = TEMPLATES.button.build();
   for (const v of ['bb', 'sch', 'pcb']) assert.match(renderView(t, v, {}), /^<svg[\s\S]*<\/svg>$/);

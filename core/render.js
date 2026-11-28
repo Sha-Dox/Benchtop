@@ -3,6 +3,8 @@ import { getDef, geom, valueOf, defaultProps } from './library.js';
 import { partInView, placement, wirePoints, partBox } from './model.js';
 import { esc, r2, transformAttr, xform, dist } from './util.js';
 import { FONT, SCH, SILK } from './draw.js';
+import { fillSVG } from './fill.js';
+import { computeNets } from './netlist.js';
 
 export const VIEW_BG = { bb: '#ffffff', sch: '#ffffff', pcb: '#2b2f33' };
 
@@ -135,7 +137,7 @@ export function renderView(doc, view, opts = {}) {
     boxes.push(partBox(p, view));
   }
   for (const w of Object.values(doc.wires)) if (w.view === view) (view === 'pcb' && w.layer === 'bottom' ? pcbBottom : pcbTop).push(wireSVG(doc, w));
-  if (view === 'pcb') body = body.replace(/^/, '') + pcbBottom.join('') + pcbTop.join('');
+  if (view === 'pcb') body = body + fillSVG(doc, opts.nc || computeNets(doc)) + pcbBottom.join('') + pcbTop.join('');
   else body += pcbTop.join('');
   if (view === 'sch') for (const j of junctions(doc)) body += `<circle cx="${r2(j[0])}" cy="${r2(j[1])}" r="1.8" fill="${SCH}"/>`;
   for (const p of parts) body += partLabelSVG(p, view);
