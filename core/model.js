@@ -158,7 +158,6 @@ export function applyOp(doc, op) {
       let label = op.label || nextLabel(doc, def.prefix || 'P');
       if (Object.values(doc.parts).some(p => p.label === label)) label = nextLabel(doc, def.prefix || 'P');
       const part = { id, type: def.type, label, props, views: {} };
-      doc.parts[id] = part;
       for (const v of def.views) {
         const at = op.at?.[v];
         if (at) part.views[v] = normPlacement(at, v);
@@ -167,6 +166,7 @@ export function applyOp(doc, op) {
           part.views[v] = { ...findFreeSpot(doc, v, g.box), rot: 0 };
         }
       }
+      doc.parts[id] = part;
       return { id, label };
     }
     case 'updatePart': {
