@@ -1,0 +1,13 @@
+{
+  "name": "benchtop",
+  "version": "1.0.0",
+  "description": "Visual breadboard / schematic / PCB circuit builder with an agent (MCP) API",
+  "type": "module",
+  "bin": { "benchtop": "cli/benchtop.js" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node test/run.js",
+    "mcp": "node mcp/mcp.js"
+  },
+  "license": "MIT"
+}

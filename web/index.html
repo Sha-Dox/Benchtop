@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchtop</title>
+<link rel="icon" href="/web/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand" title="Benchtop">
+      <img src="/web/icon.svg" alt="" width="26" height="26">
+      <span>Benchtop</span>
+    </div>
+    <button id="projectBtn" class="project-btn" title="Projects">
+      <span id="projectName">…</span>
+      <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+    <div class="tb-group">
+      <button class="icon-btn" id="undoBtn" data-tip="Undo (⌘Z)"></button>
+      <button class="icon-btn" id="redoBtn" data-tip="Redo (⇧⌘Z)"></button>
+    </div>
+    <nav id="viewTabs" role="tablist">
+      <button role="tab" data-view="bb"><span class="tab-ico"></span>Breadboard<span class="badge"></span></button>
+      <button role="tab" data-view="sch"><span class="tab-ico"></span>Schematic<span class="badge"></span></button>
+      <button role="tab" data-view="pcb"><span class="tab-ico"></span>PCB<span class="badge"></span></button>
+      <button role="tab" data-view="code"><span class="tab-ico"></span>Code</button>
+    </nav>
+    <div class="tb-spacer"></div>
+    <div id="agentPill" class="agent-pill" hidden><span class="dot"></span><span class="txt">Agent editing…</span></div>
+    <button class="tb-btn" id="checkBtn" data-tip="Find problems in your circuit"><span class="ico"></span>Check</button>
+    <button class="tb-btn primary" id="simBtn" data-tip="Run the circuit: LEDs light up, motors spin, meters read"><span class="ico"></span><span class="lbl">Simulate</span></button>
+    <div class="menu-wrap">
+      <button class="tb-btn" id="exportBtn"><span class="ico"></span>Export</button>
+    </div>
+    <button class="icon-btn" id="helpBtn" data-tip="Help & shortcuts"></button>
+  </header>
+
+  <aside id="partsPanel">
+    <div class="panel-head">
+      <h2>Parts</h2>
+      <div class="search"><input id="partSearch" type="search" placeholder="Search parts…  (e.g. LED, sensor)" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div id="partList" class="part-list"></div>
+  </aside>
+
+  <main id="stage">
+    <div id="viewToolbar" class="view-toolbar"></div>
+    <svg id="canvas" tabindex="0"></svg>
+    <div id="codeView" class="code-view" hidden></div>
+    <div id="emptyHint" class="empty-hint" hidden></div>
+    <div id="simPanel" class="sim-panel" hidden></div>
+    <div id="tooltip" class="tooltip" hidden></div>
+  </main>
+
+  <aside id="inspector"></aside>
+
+  <footer id="statusbar">
+    <span id="hint" class="hint"></span>
+    <span class="tb-spacer"></span>
+    <span id="routing" class="routing"></span>
+    <span id="coords" class="coords"></span>
+    <div class="zoom">
+      <button id="zoomOut" title="Zoom out">−</button>
+      <button id="zoomLabel" title="Fit to window (F)">100%</button>
+      <button id="zoomIn" title="Zoom in">+</button>
+    </div>
+  </footer>
+</div>
+<div id="menuLayer"></div>
+<div id="modalLayer"></div>
+<div id="toasts"></div>
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>
