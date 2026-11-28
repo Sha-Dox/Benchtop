@@ -158,12 +158,17 @@ export class Canvas {
     const v = this.view;
     const r = v === 'bb' ? 3.4 : v === 'sch' ? 2.6 : 3;
     let s = '';
+    // breadboard holes hidden under a part's body are not grabbable (so you can drag the part)
+    const covers = v === 'bb' ? Object.values(doc.parts).filter(p => partInView(p, v) && !getDef(p.type).breadboard).map(p => { const b = partBox(p, v); return [b[0] + 3, b[1] + 3, b[2] - 6, b[3] - 6]; }) : [];
+    const covered = (x, y) => covers.some(b => x > b[0] && y > b[1] && x < b[0] + b[2] && y < b[1] + b[3]);
     for (const p of partOrder(doc, v)) {
       const g = geom(p.type, p.props, v);
       if (!g) continue;
       const pl = placement(p, v);
+      const isBoard = getDef(p.type).breadboard;
       for (const [id, lp] of Object.entries(g.pins)) {
         const [x, y] = xform(lp, pl);
+        if (isBoard && covered(x, y)) continue;
         s += `<circle class="pin" data-k="${p.id}:${esc(id)}" cx="${x}" cy="${y}" r="${r}"/>`;
       }
     }
@@ -539,6 +544,7 @@ export class Canvas {
         for (const r of d.ride) { const wr = d.work.wires[r.id]; ops.push({ op: 'updateWire', id: r.id, points: wr.points, ...(r.a ? { a: wr.a } : {}), ...(r.b ? { b: wr.b } : {}) }); }
         for (const n of d.notes) ops.push({ op: 'updateNote', id: n.id, x: d.work.notes[n.id].x, y: d.work.notes[n.id].y });
         commit(ops, d.ids.length > 1 ? `Move ${d.ids.length} parts` : 'Move part');
+        if (v === 'bb') bus.emit('check-shorts', d.ids);
         break;
       }
       case 'wire': {

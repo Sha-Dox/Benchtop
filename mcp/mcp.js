@@ -82,6 +82,7 @@ const handlers = {
     if (a.breadboard_hole) {
       const pr = await post(`projects/${proj(a.project)}/place`, { part: label, hole: a.breadboard_hole, pin: a.pin, rot: a.rotation });
       out.breadboard_pins = pr.pins;
+      if (pr.warnings) out.warnings = pr.warnings;
     }
     const info = await get(`library/${encodeURIComponent(a.type)}`);
     out.pins = Array.isArray(info.pins) ? info.pins.map(p => p.id + (p.name && p.name !== p.id ? ` (${p.name})` : '')) : info.pins;
@@ -89,7 +90,7 @@ const handlers = {
   },
   async update_part(a) { const r = await post(`projects/${proj(a.project)}/ops`, { ops: [{ op: 'updatePart', id: a.part, props: a.props, label: a.label }], label: `Edit ${a.part}` }); return j({ ok: true, rev: r.rev }); },
   async move_part(a) { await post(`projects/${proj(a.project)}/ops`, { ops: [{ op: 'movePart', id: a.part, view: a.view, x: a.x, y: a.y, rot: a.rotation, flip: a.flip }], label: `Move ${a.part}` }); return j({ ok: true }); },
-  async place_on_breadboard(a) { const r = await post(`projects/${proj(a.project)}/place`, { part: a.part, hole: a.hole, pin: a.pin, rot: a.rotation }); return j({ ok: true, pins: r.pins }); },
+  async place_on_breadboard(a) { const r = await post(`projects/${proj(a.project)}/place`, { part: a.part, hole: a.hole, pin: a.pin, rot: a.rotation }); return j({ ok: !r.warnings, pins: r.pins, ...(r.warnings ? { warnings: r.warnings } : {}) }); },
   async remove(a) {
     const ops = [];
     if (a.part) ops.push({ op: 'removePart', id: a.part });

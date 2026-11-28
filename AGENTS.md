@@ -31,6 +31,7 @@ claude mcp add benchtop -s user -- node ~/Benchtop/mcp/mcp.js
 - **Breadboard holes**: `a1`…`j63` (columns 1–63 full, 1–30 half, 1–17 mini). Holes `a–e` of one column are joined,
   `f–j` likewise; the middle gap separates them. Rails: `TP#`/`TN#` top +/−, `BP#`/`BN#` bottom +/− (`#` = column;
   rails exist in groups of 5).
+- **Boards that straddle the gap** (Nano, Pico, DIP chips): put a *top-row* pin in row d/e and the other row lands below the gap (e.g. Nano: `place U1 d3 --pin D12` → D13 row lands in h). `place` warns when legs end up shorted in one strip or rail.
 - **Units**: 0.01 inch. Breadboard/schematic grid = 10 (0.1"). Positions are usually automatic.
 
 ## Recipes

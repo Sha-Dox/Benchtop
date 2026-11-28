@@ -61,7 +61,7 @@ async function main() {
       if (flags.label) op.label = flags.label;
       const r = await post(`projects/${P}/ops`, { ops: [op] });
       const label = r.results[0].label;
-      if (flags.hole) { const pr = await post(`projects/${P}/place`, { part: label, hole: flags.hole, pin: flags.pin, rot: flags.rot }); out({ added: label, pins: pr.pins }); }
+      if (flags.hole) { const pr = await post(`projects/${P}/place`, { part: label, hole: flags.hole, pin: flags.pin, rot: flags.rot }); out({ added: label, pins: pr.pins, ...(pr.warnings ? { warnings: pr.warnings } : {}) }); }
       else out({ added: label });
       return;
     }

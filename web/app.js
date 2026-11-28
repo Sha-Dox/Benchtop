@@ -3,11 +3,11 @@ import { S, bus, api, load, commit, undo, redo, recompute, connectEvents, clearS
 import { Canvas, isTyping } from './canvas.js';
 import { PartsBin, Inspector, renderSimPanel } from './panels.js';
 import { CodeView } from './code.js';
-import { menu, closeMenus, toast, openProjects, exportMenu, openHelp, modalOpen, closeModal } from './dialogs.js';
+import { menu, closeMenus, toast, agentToastMsg, openProjects, exportMenu, openHelp, modalOpen, closeModal } from './dialogs.js';
 import { ICON } from './icons.js';
 import { getDef, geom, defaultProps } from '/core/library.js';
 import { partInView, placement, partBox, wirePoints, WIRE_COLORS } from '/core/model.js';
-import { checkCircuit } from '/core/check.js';
+import { checkCircuit, breadboardShorts } from '/core/check.js';
 import { autoroute, arrangeSchematic, rerouteWires } from '/core/autoroute.js';
 import { applyOps } from '/core/model.js';
 import { snap, uid, clone, esc, VIEW_NAMES, xformBox } from '/core/util.js';
@@ -198,17 +198,24 @@ bus.on('projects-changed', () => {});
 bus.on('disconnected', () => { $('#agentPill').hidden = false; $('#agentPill .txt').textContent = 'Reconnecting…'; });
 bus.on('connected', () => { if ($('#agentPill .txt').textContent === 'Reconnecting…') $('#agentPill').hidden = true; });
 
-let agentTimer = null;
+let agentTimer = null, fitTimer = null;
 bus.on('agent-edit', (d, before) => {
   const pill = $('#agentPill');
   pill.hidden = false;
   pill.querySelector('.txt').textContent = d.source === 'agent' || d.source === 'mcp' ? 'Agent editing…' : `${d.source} editing…`;
   clearTimeout(agentTimer);
   agentTimer = setTimeout(() => { pill.hidden = true; }, 3000);
-  toast(`🤖 ${d.label}`, 'agent');
+  agentToastMsg(d.label);
   if (before) {
     const added = Object.keys(S.doc.parts).filter(id => !before.parts[id]);
     requestAnimationFrame(() => { for (const id of added) canvas.partEls.get(id)?.classList.add('flash'); });
+    // keep the agent's work in sight
+    if (added.length && S.view !== 'code') {
+      const r = $('#canvas').getBoundingClientRect();
+      const [x0, y0] = canvas.toWorld(r.left, r.top), [x1, y1] = canvas.toWorld(r.right, r.bottom);
+      const off = added.some(id => { const p = S.doc.parts[id]; if (!partInView(p, S.view)) return false; const b = partBox(p, S.view); return b[0] < x0 || b[1] < y0 || b[0] + b[2] > x1 || b[1] + b[3] > y1; });
+      if (off) { clearTimeout(fitTimer); fitTimer = setTimeout(() => canvas.fit(), 250); }
+    }
   }
 });
 
@@ -233,10 +240,18 @@ bus.on('add-part', (type, at) => {
   const res = commit([op], `Add ${def.title}`);
   if (!res) return;
   clearSel(); S.sel.parts.add(res[0].id); bus.emit('selection');
+  if (v === 'bb') bus.emit('check-shorts', [res[0].id]);
   if (!def.views.includes(v)) toast(`${def.title} lives in the ${def.views.map(x => VIEW_NAMES[x]).join('/')} view`);
 });
 
 bus.on('command', cmd => commands[cmd]?.());
+bus.on('check-shorts', ids => {
+  for (const id of ids) {
+    const p = S.doc.parts[id];
+    if (!p) continue;
+    for (const w of breadboardShorts(S.doc, p.label)) toast('⚠ ' + w.msg, 'err');
+  }
+});
 
 // ───────── commands ─────────
 let clipboard = null;
@@ -313,7 +328,7 @@ function rotateSel(deg) {
     const x = pl.x + snap((b0[0] + b0[2] / 2) - (b1[0] + b1[2] / 2), grid), y = pl.y + snap((b0[1] + b0[3] / 2) - (b1[1] + b1[3] / 2), grid);
     ops.push({ op: 'movePart', id, view: v, x, y, rot });
   }
-  if (ops.length) commit(ops, 'Rotate');
+  if (ops.length) { commit(ops, 'Rotate'); if (v === 'bb') bus.emit('check-shorts', ops.map(o => o.id)); }
 }
 
 function nudge(dx, dy) {

@@ -13,7 +13,7 @@ import { newDoc, applyOps, migrate } from '../core/model.js';
 import { LIB, describeDef, searchLibrary, getDef } from '../core/library.js';
 import { computeNets, netlistJSON, routingStatus } from '../core/netlist.js';
 import { simulate } from '../core/sim.js';
-import { checkCircuit, bomCSV, bom, spice, describe, breadboardMap } from '../core/check.js';
+import { checkCircuit, bomCSV, bom, spice, describe, breadboardMap, breadboardShorts } from '../core/check.js';
 import { renderView, partPreviewSVG } from '../core/render.js';
 import { autoroute, arrangeSchematic, rerouteWires } from '../core/autoroute.js';
 import { placeOnBreadboardOps, connectOps } from '../core/agent.js';
@@ -391,7 +391,12 @@ async function api(req, res, url) {
     case 'place': {
       const ops = placeOnBreadboardOps(p.doc, body.part, body.hole, body);
       const results = commit(p, ops, { ...meta, label: `Place ${body.part} at ${body.hole}` });
-      return send(res, 200, { rev: p.rev, results, pins: breadboardMap(p.doc)?.[p.doc.parts[results[0].id]?.label] || {} });
+      const lbl = p.doc.parts[results[0].id]?.label;
+      const pins = breadboardMap(p.doc)?.[lbl] || {};
+      const total = (await import('../core/library.js')).pinsOf(p.doc.parts[results[0].id].type, p.doc.parts[results[0].id].props).length;
+      const warnings = breadboardShorts(p.doc, lbl).map(w => w.msg);
+      if (Object.keys(pins).length < total) warnings.push(`${total - Object.keys(pins).length} of ${total} pins are not in a breadboard hole.`);
+      return send(res, 200, { rev: p.rev, results, pins, ...(warnings.length ? { warnings } : {}) });
     }
     case 'connect': {
       const ops = connectOps(p.doc, body.from, body.to, body);

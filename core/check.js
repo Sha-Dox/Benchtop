@@ -1,5 +1,5 @@
 // Circuit check (ERC/DRC), bill of materials, SPICE export and a plain-English description.
-import { getDef, pinsOf, valueOf, defaultProps, geom } from './library.js';
+import { getDef, pinsOf, valueOf, defaultProps, geom, busesOf } from './library.js';
 import { computeNets, routingStatus, splitKey, netlistJSON } from './netlist.js';
 import { partInView, placement, partBox, wirePoints } from './model.js';
 import { simulate } from './sim.js';
@@ -28,6 +28,8 @@ export function checkCircuit(doc, opts = {}) {
       if (missing.length) add('warn', `${part.label}: ${missing.map(p => p.name).join(', ')} ${missing.length > 1 ? 'are' : 'is'} not connected.`, part);
     }
   }
+
+  for (const w of breadboardShorts(doc)) add('error', w.msg, doc.parts[w.part], 'bb');
 
   // shorts across sources, LEDs without resistors, mixed supply voltages
   for (const net of nc.nets) {
@@ -227,6 +229,35 @@ export function breadboardMap(doc) {
       if (h) { m[id] = h; any = true; }
     }
     if (any) out[p.label] = m;
+  }
+  return out;
+}
+
+// Two legs of the same part plugged into one connected breadboard strip are shorted — the #1 beginner mistake.
+export function breadboardShorts(doc, onlyLabel) {
+  const map = breadboardMap(doc) || {};
+  const busOf = new Map();
+  for (const b of Object.values(doc.parts)) {
+    if (!getDef(b.type).breadboard) continue;
+    busesOf(b.type, b.props).forEach((bus, i) => { for (const h of bus) busOf.set(`${b.label}.${h}`, `${b.label}#${i}`); });
+  }
+  const out = [];
+  for (const [label, pins] of Object.entries(map)) {
+    if (onlyLabel && label !== onlyLabel) continue;
+    const part = Object.values(doc.parts).find(p => p.label === label);
+    const own = busesOf(part.type, part.props);
+    const sameInside = (a, b) => own.some(bus => bus.includes(a) && bus.includes(b));
+    const groups = new Map();
+    for (const [pin, hole] of Object.entries(pins)) { const k = busOf.get(hole) || hole; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(pin); }
+    for (const [, ps] of groups) {
+      const clash = ps.filter(a => ps.some(b => b !== a && !sameInside(a, b)));
+      if (clash.length < 2) continue;
+      const meta = pinsOf(part.type, part.props);
+      const nm = id => meta.find(m => m.id === id)?.name || id;
+      const holes = clash.map(pn => pins[pn].split('.').pop());
+      const rail = /^(TP|TN|BP|BN)/.test(holes[0]);
+      out.push({ part: part.id, label, pins: clash, msg: `${label}: ${clash.length > 3 ? `${clash.length} pins (${clash.slice(0, 3).map(nm).join(', ')}…)` : clash.map(nm).join(' and ')} are plugged into the same connected ${rail ? 'power rail' : 'breadboard strip'} (${holes.slice(0, 4).join(', ')}), so they are shorted together. ${rail ? 'Move the part off the rail.' : 'Turn or move it so each leg sits in its own column (or straddle the middle gap).'}` });
+    }
   }
   return out;
 }

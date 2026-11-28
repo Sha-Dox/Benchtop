@@ -76,6 +76,14 @@ await test('breadboard strips connect legs; rails run the whole length', () => {
   assert.ok(nets.some(n => n.pins.some(p => p.startsWith('LED1.cathode')) && n.pins.some(p => p.startsWith('R2.1'))), 'rails and wires join');
   assert.ok(!nets.some(n => n.pins.some(p => p.startsWith('R1.1')) && n.pins.some(p => p.startsWith('LED1.cathode'))), 'f-j half separate from a-e');
 });
+await test('legs shorted in one strip are reported', () => {
+  const b = new Builder();
+  b.add('breadboard-half', 'BB1', {}, { bb: { x: 0, y: 0 } }); b.add('led', 'LED1');
+  b.place('LED1', 'a5', { pin: 'cathode', rot: 90 });   // vertical: both legs in column 5
+  assert.match(checkCircuit(b.doc).issues.map(i => i.msg).join('\n'), /LED1: .* same connected breadboard strip/);
+  b.add('arduino-nano', 'U1'); b.place('U1', 'd3', { pin: 'D12' });
+  assert.ok(!checkCircuit(b.doc).issues.some(i => /U1: .*shorted/.test(i.msg)), 'nano straddling is fine');
+});
 await test('connections in one view become ratsnest in the others', () => {
   const b = new Builder();
   b.add('resistor', 'R1'); b.add('led', 'LED1');

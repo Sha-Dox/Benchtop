@@ -36,7 +36,19 @@ export function modal(title, html, { wide } = {}) {
 export function closeModal() { modalLayer().innerHTML = ''; }
 export function modalOpen() { return !!modalLayer().innerHTML; }
 
+let agentToast = null, agentCount = 0, agentTimer = null;
+export function agentToastMsg(msg) {
+  const box = document.getElementById('toasts');
+  if (!agentToast || !agentToast.isConnected) { agentToast = document.createElement('div'); agentToast.className = 'toast agent'; box.appendChild(agentToast); agentCount = 0; }
+  agentCount++;
+  agentToast.textContent = `🤖 ${msg}${agentCount > 1 ? `  · ${agentCount} edits` : ''}`;
+  agentToast.style.opacity = '1';
+  clearTimeout(agentTimer);
+  agentTimer = setTimeout(() => { const t = agentToast; agentToast = null; if (t) { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 300); } }, 3000);
+}
+
 export function toast(msg, kind = '') {
+  if (document.getElementById('toasts').children.length > 4) document.getElementById('toasts').firstElementChild.remove();
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
   t.textContent = msg;
