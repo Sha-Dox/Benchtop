@@ -1,7 +1,7 @@
 // Connectivity: per-view connections (wires, legs in breadboard holes, buses, net labels),
 // the combined netlist across views, and ratsnest lines for connections not yet drawn in a view.
 import { getDef, geom, pinsOf, busesOf, defaultProps } from './library.js';
-import { partInView, placement, endPos, wirePoints } from './model.js';
+import { partInView, placement, endPos, wirePoints, localPins } from './model.js';
 import { xform, dist, distToSeg, VIEWS } from './util.js';
 
 class UF {
@@ -31,10 +31,8 @@ export function pinPositions(doc, view) {
   const out = new Map();
   for (const part of Object.values(doc.parts)) {
     if (!partInView(part, view)) continue;
-    const g = geom(part.type, part.props, view);
-    if (!g) continue;
     const pl = placement(part, view);
-    for (const [id, lp] of Object.entries(g.pins)) out.set(key(part.id, id), xform(lp, pl));
+    for (const [id, lp] of Object.entries(localPins(part, view))) out.set(key(part.id, id), xform(lp, pl));
   }
   return out;
 }

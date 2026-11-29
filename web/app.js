@@ -1,5 +1,6 @@
 // Benchtop app bootstrap: wires the canvas, panels, code view, commands and keyboard together.
-import { S, bus, api, load, commit, undo, redo, recompute, connectEvents, clearSel } from './state.js';
+import { S, bus, api, load, commit, undo, redo, recompute, connectEvents, clearSel, loadCustomParts } from './state.js';
+import { openPartEditor } from './parteditor.js';
 import { Canvas, isTyping } from './canvas.js';
 import { PartsBin, Inspector, renderSimPanel } from './panels.js';
 import { CodeView } from './code.js';
@@ -27,6 +28,7 @@ $('#undoBtn').onclick = () => undo();
 $('#redoBtn').onclick = () => redo();
 $('#helpBtn').onclick = openHelp;
 $('#projectBtn').onclick = openProjects;
+$('#newPartBtn').onclick = () => openPartEditor();
 $('#exportBtn').onclick = (e) => exportMenu(e.currentTarget);
 $('#checkBtn').onclick = runCheck;
 $('#simBtn').onclick = toggleSim;
@@ -245,6 +247,8 @@ bus.on('reveal', id => reveal(id));
 bus.on('focus-inspector', () => $('#inspector input, #inspector select')?.focus());
 bus.on('edit-note', id => { clearSel(); S.sel.notes.add(id); bus.emit('selection'); setTimeout(() => $('#inspector [data-note]')?.focus(), 30); });
 bus.on('projects-changed', () => {});
+bus.on('parts-changed', () => { bin.render(); if (S.doc) canvas.render(); });
+bus.on('new-part', (init) => openPartEditor(init || {}));
 bus.on('disconnected', () => { $('#agentPill').hidden = false; $('#agentPill .txt').textContent = 'Reconnecting…'; });
 bus.on('connected', () => { if ($('#agentPill .txt').textContent === 'Reconnecting…') $('#agentPill').hidden = true; });
 
@@ -419,6 +423,7 @@ bus.on('context', (e, hit) => {
     items.push({ header: `${p.label} · ${getDef(p.type).title}` },
       { label: 'Rotate right', k: 'R', icon: ICON.rotR, act: commands.rotate }, { label: 'Rotate left', k: '⇧R', icon: ICON.rotL, act: commands['rotate-ccw'] });
     if (S.view !== 'bb') items.push({ label: 'Flip', icon: ICON.flip, act: commands.flip });
+    if (p.legs) items.push({ label: 'Straighten legs', act: () => commit([{ op: 'updatePart', id, legs: null }], 'Straighten legs') });
     items.push({ label: 'Duplicate', k: '⌘D', icon: ICON.copy, act: commands.duplicate }, { label: 'Bring to front', act: commands.front }, { label: 'Show in other views', act: () => showElsewhere(id) }, { sep: true }, { label: 'Delete', k: '⌫', icon: ICON.trash, danger: true, act: commands.delete });
   } else if (hit.kind === 'wire' || hit.kind === 'handle') {
     const w = S.doc.wires[hit.wire];
@@ -484,6 +489,7 @@ window.addEventListener('resize', () => canvas.applyCam());
 // ───────── boot ─────────
 async function boot() {
   connectEvents();
+  await loadCustomParts();
   setView(S.view);
   try {
     const cur = await api('current');

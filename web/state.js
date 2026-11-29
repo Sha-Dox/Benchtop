@@ -1,5 +1,6 @@
 // Client state + sync with the Benchtop server (optimistic edits, live updates over SSE).
 import { applyOps } from '/core/model.js';
+import { registerCustom, getDef } from '/core/library.js';
 import { computeNets, ratsnest } from '/core/netlist.js';
 import { simulate, Transient } from '/core/sim.js';
 import { uid, clone } from '/core/util.js';
@@ -52,6 +53,10 @@ export function recompute() {
 }
 
 export function setDoc(doc, rev, { silent } = {}) {
+  for (const spec of Object.values(doc.customParts || {})) {
+    const cur = getDef(spec.type);
+    if (!cur || (cur.custom && JSON.stringify(cur.spec) !== JSON.stringify(spec))) { try { registerCustom(spec); } catch { /* ignore */ } }
+  }
   S.doc = doc; if (rev != null) S.rev = rev;
   // drop selections that no longer exist
   for (const k of ['parts', 'wires', 'notes']) for (const id of [...S.sel[k]]) if (!doc[k][id]) S.sel[k].delete(id);
@@ -107,6 +112,7 @@ export function connectEvents() {
     if (d.id && d.id !== S.id && d.source && d.source !== 'ui') { load(d.id).then(() => bus.emit('toast', `🤖 Agent opened “${S.doc.name}”`, 'agent')); }
   });
   es.addEventListener('projects', () => bus.emit('projects-changed'));
+  es.addEventListener('parts', () => loadCustomParts());
   es.addEventListener('hello', () => bus.emit('connected'));
   es.onerror = () => bus.emit('disconnected');
   return es;
@@ -124,3 +130,8 @@ export function selection() {
 export function clearSel() { S.sel.parts.clear(); S.sel.wires.clear(); S.sel.notes.clear(); }
 export function selectOnly(kind, id) { clearSel(); if (id) S.sel[kind].add(id); bus.emit('selection'); }
 export { clone };
+
+export async function loadCustomParts() {
+  try { for (const spec of await api('custom-parts')) { try { registerCustom(spec); } catch { /* ignore */ } } } catch { /* offline */ }
+  bus.emit('parts-changed');
+}

@@ -1,7 +1,7 @@
 // The interactive SVG canvas for the breadboard, schematic and PCB views.
 import { S, bus, commit, recompute, setDoc, flushDeferred, clearSel } from './state.js';
 import { getDef, geom, pinsOf, defaultProps } from '/core/library.js';
-import { partInView, placement, partBox, wirePoints, pinPos, partsOnBreadboard, endPos } from '/core/model.js';
+import { partInView, placement, partBox, wirePoints, pinPos, partsOnBreadboard, endPos, localPins, toLocal } from '/core/model.js';
 import { partInner, partLabelSVG, wireSVG, ratsnestSVG, noteSVG, junctions, partOrder, DEFS } from '/core/render.js';
 import { connectedInView, splitKey } from '/core/netlist.js';
 import { fillSVG } from '/core/fill.js';
@@ -100,7 +100,7 @@ export class Canvas {
     for (const p of order) {
       seen.add(p.id);
       const st = S.sim.on ? S.sim.result?.parts?.[p.id]?.state ?? null : undefined;
-      const key = p.type + JSON.stringify(p.props) + (st !== undefined ? JSON.stringify(st) : '');
+      const key = p.type + JSON.stringify(p.props) + (p.legs ? JSON.stringify(p.legs) : '') + (st !== undefined ? JSON.stringify(st) : '');
       let el = this.partEls.get(p.id);
       if (!el || el.dataset.view !== v) {
         el?.remove();
@@ -162,11 +162,9 @@ export class Canvas {
     const covers = v === 'bb' ? Object.values(doc.parts).filter(p => partInView(p, v) && !getDef(p.type).breadboard).map(p => { const b = partBox(p, v); return [b[0] + 3, b[1] + 3, b[2] - 6, b[3] - 6]; }) : [];
     const covered = (x, y) => covers.some(b => x > b[0] && y > b[1] && x < b[0] + b[2] && y < b[1] + b[3]);
     for (const p of partOrder(doc, v)) {
-      const g = geom(p.type, p.props, v);
-      if (!g) continue;
       const pl = placement(p, v);
       const isBoard = getDef(p.type).breadboard;
-      for (const [id, lp] of Object.entries(g.pins)) {
+      for (const [id, lp] of Object.entries(localPins(p, v))) {
         const [x, y] = xform(lp, pl);
         if (isBoard && covered(x, y)) continue;
         s += `<circle class="pin" data-k="${p.id}:${esc(id)}" cx="${x}" cy="${y}" r="${r}"/>`;
@@ -356,8 +354,10 @@ export class Canvas {
     }
     if (hit.kind === 'pin') {
       const part = S.doc.parts[hit.part];
+      // bendable legs (resistors, LEDs…): drag the leg end to another hole; ⌥-drag draws a wire instead
+      if (v === 'bb' && getDef(part.type).bendable && !e.altKey) { this.startDrag(e, { type: 'leg', part: part.id, pin: splitKey(hit.key)[1], start: w, work: clone(S.doc) }); return; }
       // Alt/Option-drag a pin moves the part instead of starting a wire
-      if (e.altKey && !getDef(part.type).breadboard) { this.beginMove(e, hit.part, w); return; }
+      if (e.altKey && !getDef(part.type).breadboard && !getDef(part.type).bendable) { this.beginMove(e, hit.part, w); return; }
       this.startDrag(e, { type: 'wire', from: hit.key, start: w, moved: false });
       return;
     }
@@ -461,6 +461,16 @@ export class Canvas {
         if (target) this.highlightNet(target); else this.clearHighlight();
         return;
       }
+      case 'leg': {
+        if (!d.moved && dist(w, d.start) * this.camFor().s < 4) return;
+        d.moved = true;
+        const p = d.work.parts[d.part];
+        const q = snapPt(w, 10);
+        p.legs = { ...(p.legs || {}), [d.pin]: toLocal(q, placement(p, 'bb')) };
+        this.renderLive(d.work);
+        this.previewInsertion(d.work, d.part);
+        return;
+      }
       case 'end': {
         const target = this.nearestPin(w, 7 / Math.max(1, this.camFor().s / 2.5));
         const wr = d.work.wires[d.wire];
@@ -517,7 +527,7 @@ export class Canvas {
       if (!getDef(b.type).breadboard || b.id === id) continue;
       const bg = geom(b.type, b.props, 'bb'), bpl = placement(b, 'bb');
       const map = new Map(Object.values(bg.pins).map(lp => { const q = xform(lp, bpl); return [Math.round(q[0]) + ',' + Math.round(q[1]), q]; }));
-      for (const lp of Object.values(g.pins)) { const q = xform(lp, pl); const h = map.get(Math.round(q[0]) + ',' + Math.round(q[1])); if (h) holes.push(h); }
+      for (const lp of Object.values(localPins(p, 'bb'))) { const q = xform(lp, pl); const h = map.get(Math.round(q[0]) + ',' + Math.round(q[1])); if (h) holes.push(h); }
     }
     this.L.over.insertAdjacentHTML('beforeend', holes.map(h => `<rect x="${h[0] - 2.6}" y="${h[1] - 2.6}" width="5.2" height="5.2" rx="1" fill="none" stroke="#1e9e57" stroke-width="1.2" pointer-events="none"/>`).join(''));
   }
@@ -566,6 +576,12 @@ export class Canvas {
         if (res) { clearSel(); S.sel.wires.add(res[0].id); bus.emit('selection'); this.render(); }
         break;
       }
+      case 'leg': {
+        if (!d.moved) { clearSel(); S.sel.parts.add(d.part); bus.emit('selection'); this.render(); break; }
+        commit([{ op: 'updatePart', id: d.part, legs: { [d.pin]: d.work.parts[d.part].legs[d.pin] } }], 'Bend leg');
+        bus.emit('check-shorts', [d.part]);
+        break;
+      }
       case 'end':
       case 'bend': {
         if (!d.moved) { this.render(); break; }
@@ -598,6 +614,10 @@ export class Canvas {
       commit([{ op: 'updateWire', id: wr.id, points: pts }], 'Remove bend');
     } else if (hit.kind === 'note') bus.emit('edit-note', hit.note);
     else if (hit.kind === 'part') bus.emit('focus-inspector', hit.part);
+    else if (hit.kind === 'pin' && this.view === 'bb') {
+      const part = S.doc.parts[hit.part], pin = splitKey(hit.key)[1];
+      if (part?.legs?.[pin]) commit([{ op: 'updatePart', id: part.id, legs: { [pin]: null } }], 'Straighten leg');
+    }
   }
 
   hover(e, w) {
@@ -608,7 +628,12 @@ export class Canvas {
       this.hoverKey = key;
       if (key) this.highlightNet(key); else this.clearHighlight();
     }
-    if (key) { this.showTip(this.pinTip(key), e.clientX, e.clientY); bus.emit('hint', 'Drag from a pin or hole to draw a wire. Highlighted holes/pins are connected to it.'); return; }
+    if (key) {
+      this.showTip(this.pinTip(key), e.clientX, e.clientY);
+      const bp = this.view === 'bb' && getDef(S.doc.parts[splitKey(key)[0]]?.type)?.bendable;
+      bus.emit('hint', bp ? 'Drag this leg end to bend the leg into another hole · ⌥-drag draws a wire · double-click straightens it' : 'Drag from a pin or hole to draw a wire. Highlighted holes/pins are connected to it.');
+      return;
+    }
     if (hit.kind === 'wire') {
       const wr = S.doc.wires[hit.wire];
       const end = x => x.part ? `${S.doc.parts[x.part]?.label}.${pinName(S.doc.parts[x.part], x.pin)}` : 'free end';

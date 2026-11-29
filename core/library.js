@@ -6,7 +6,7 @@ import modules from './parts/modules.js';
 import boards2 from './parts/boards2.js';
 import extra from './parts/extra.js';
 
-export const CATEGORIES = ['Breadboards', 'Basic', 'Input', 'Output', 'Displays', 'Power', 'Microcontrollers', 'ICs', 'Modules', 'Connectors', 'Tools', 'Schematic', 'PCB'];
+export const CATEGORIES = ['My Parts', 'Breadboards', 'Basic', 'Input', 'Output', 'Displays', 'Power', 'Microcontrollers', 'ICs', 'Modules', 'Connectors', 'Tools', 'Schematic', 'PCB'];
 
 const ALL = [...boards2, ...basic, ...ics, ...boards, ...modules, ...extra];
 export const LIB = {};
@@ -14,6 +14,19 @@ for (const d of ALL) {
   if (LIB[d.type]) throw new Error('duplicate part type ' + d.type);
   d.views = d.views || ['bb', 'sch', 'pcb'];
   LIB[d.type] = d;
+}
+
+// Custom part types made in the parts editor (or by agents). Re-registering replaces the definition.
+let buildCustom = null;
+export function setCustomBuilder(fn) { buildCustom = fn; }
+export function registerCustom(spec) {
+  if (!buildCustom) throw new Error('custom builder not loaded');
+  const def = buildCustom(spec);
+  if (LIB[def.type] && !LIB[def.type].custom) throw new Error(`"${def.type}" is a built-in part type`);
+  def.views = def.views || ['bb', 'sch', 'pcb'];
+  LIB[def.type] = def;
+  for (const k of [...cache.keys()]) if (k.startsWith(def.type + '|')) cache.delete(k);
+  return def;
 }
 
 export function getDef(type) {

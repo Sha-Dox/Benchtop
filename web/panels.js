@@ -57,6 +57,7 @@ export class PartsBin {
       }
       html += '</div></details>';
     }
+    if (!q && !byCat.get('My Parts')?.length) html = `<details class="cat" open><summary>My Parts <span class="n">0</span></summary><div style="font-size:11.5px;color:var(--text-3);padding:2px 4px 8px">Make your own part with <b>+ New part</b> — any module, chip or connector.</div></details>` + html;
     this.root.innerHTML = html || `<p style="color:var(--text-3);padding:12px">No parts match “${esc(q)}”. Try the Generic IC or Pin Header for anything missing.</p>`;
   }
 }
@@ -146,6 +147,8 @@ export class Inspector {
     const inView = partInView(part, v);
     const val = valueOf(part);
     let html = `<div class="insp-sec"><div class="insp-head"><div class="pv">${partPreviewSVG(part.type, def.views.includes(v) ? v : def.views[0], 56)}</div><div><div class="t">${esc(def.title)}</div><div class="d">${esc(def.description || '')}</div></div></div></div>`;
+    if (def.custom) html += `<div class="insp-sec"><button class="btn" data-editpart>✎ Edit this part type</button></div>`;
+    if (part.type === 'custom-module' || part.type === 'generic-ic') html += `<div class="insp-sec"><button class="btn" data-savepart>★ Save as a reusable part…</button></div>`;
     html += `<div class="insp-sec"><h3>Properties</h3><div class="field"><label>Label</label><input type="text" data-label value="${esc(part.label)}"></div>`;
     for (const pd of def.props || []) html += this.propField(pd, props[pd.key], part);
     html += `</div>`;
@@ -176,6 +179,12 @@ export class Inspector {
     html += this.checkHTML();
     this.root.innerHTML = html;
     this.bindPart(part);
+    this.root.querySelector('[data-editpart]')?.addEventListener('click', () => bus.emit('new-part', def.spec));
+    this.root.querySelector('[data-savepart]')?.addEventListener('click', () => {
+      const isIC = part.type === 'generic-ic';
+      const pins = pinsOf(part.type, part.props).map(p => ({ name: p.name, kind: p.kind }));
+      bus.emit('new-part', { title: isIC ? props.chip : props.name, label: isIC ? props.chip : props.name, package: isIC ? 'dip' : 'module', color: props.color, pins });
+    });
     this.bindActs();
     this.bindIssues();
   }

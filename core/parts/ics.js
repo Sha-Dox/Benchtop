@@ -2,7 +2,7 @@
 import * as D from '../draw.js';
 const { rect, circle, text, leg } = D;
 
-function dipBB(n, label, rowSpacing = 30, pinLabels = null) {
+export function dipBB(n, label, rowSpacing = 30, pinLabels = null) {
   const pos = D.dipPositions(n, rowSpacing), half = n / 2;
   const w = (half - 1) * 10 + 8, x0 = -4;
   let s = '';

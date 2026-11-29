@@ -28,7 +28,7 @@ export { glow, smoke };
 
 // ───────── Resistor ─────────
 const resistor = {
-  type: 'resistor', title: 'Resistor', category: 'Basic', prefix: 'R',
+  type: 'resistor', bendable: true, title: 'Resistor', category: 'Basic', prefix: 'R',
   description: 'Limits current. The coloured bands show its value. Put one in series with every LED.',
   keywords: 'ohm resistance current limit pullup pulldown',
   props: [
@@ -82,7 +82,7 @@ const potentiometer = {
 
 // ───────── Photocell / thermistor ─────────
 const photocell = {
-  type: 'photocell', title: 'Photocell (LDR)', category: 'Input', prefix: 'R',
+  type: 'photocell', bendable: true, title: 'Photocell (LDR)', category: 'Input', prefix: 'R',
   description: 'Light-dependent resistor: bright light → low resistance, darkness → high resistance.',
   keywords: 'ldr light sensor photoresistor',
   props: [{ key: 'light', label: 'Light level', kind: 'range', default: 50, min: 0, max: 100, unit: '%', sim: true }],
@@ -100,7 +100,7 @@ const photocell = {
 };
 
 const thermistor = {
-  type: 'thermistor', title: 'Thermistor (NTC 10k)', category: 'Input', prefix: 'TH',
+  type: 'thermistor', bendable: true, title: 'Thermistor (NTC 10k)', category: 'Input', prefix: 'TH',
   description: 'Resistance falls as temperature rises (10kΩ at 25°C).',
   keywords: 'temperature ntc sensor',
   props: [{ key: 'temperature', label: 'Temperature', kind: 'range', default: 25, min: -20, max: 100, unit: '°C', sim: true }],
@@ -117,7 +117,7 @@ const thermistor = {
 
 // ───────── Capacitors / inductor / crystal ─────────
 const capacitor = {
-  type: 'capacitor', title: 'Ceramic Capacitor', category: 'Basic', prefix: 'C',
+  type: 'capacitor', bendable: true, title: 'Ceramic Capacitor', category: 'Basic', prefix: 'C',
   description: 'Stores a small charge. Used for decoupling and filtering. Not polarised.',
   keywords: 'cap ceramic decoupling 104 filter',
   props: [{ key: 'capacitance', label: 'Capacitance', kind: 'combo', default: '100nF', options: ['10pF', '22pF', '100pF', '1nF', '10nF', '100nF', '1µF'] }],
@@ -138,7 +138,7 @@ const capacitor = {
 };
 
 const electrolytic = {
-  type: 'electrolytic', title: 'Electrolytic Capacitor', category: 'Basic', prefix: 'C',
+  type: 'electrolytic', bendable: true, title: 'Electrolytic Capacitor', category: 'Basic', prefix: 'C',
   description: 'Large-value capacitor. Polarised: the stripe marks the negative (−) leg.',
   keywords: 'cap polarized electrolytic bulk',
   props: [
@@ -159,7 +159,7 @@ const electrolytic = {
 };
 
 const inductor = {
-  type: 'inductor', title: 'Inductor', category: 'Basic', prefix: 'L',
+  type: 'inductor', bendable: true, title: 'Inductor', category: 'Basic', prefix: 'L',
   description: 'A coil that resists changes in current. Behaves like a wire at DC.',
   keywords: 'coil choke inductance',
   props: [{ key: 'inductance', label: 'Inductance', kind: 'combo', default: '100µH', options: ['10µH', '47µH', '100µH', '1mH', '10mH'] }],
@@ -176,7 +176,7 @@ const inductor = {
 };
 
 const crystal = {
-  type: 'crystal', title: 'Crystal', category: 'Basic', prefix: 'Y',
+  type: 'crystal', bendable: true, title: 'Crystal', category: 'Basic', prefix: 'Y',
   description: 'Quartz crystal that sets a precise clock frequency for microcontrollers.',
   keywords: 'xtal oscillator clock 16mhz',
   props: [{ key: 'frequency', label: 'Frequency', kind: 'combo', default: '16MHz', options: ['32.768kHz', '8MHz', '12MHz', '16MHz', '20MHz'] }],
@@ -195,7 +195,7 @@ const crystal = {
 function ledVf(p) { return (LED_COLORS[p.color] || LED_COLORS.Red).vf; }
 
 const led = {
-  type: 'led', title: 'LED', category: 'Output', prefix: 'LED',
+  type: 'led', bendable: true, title: 'LED', category: 'Output', prefix: 'LED',
   description: 'Light-emitting diode. Current flows from the long leg (anode +) to the short leg (cathode −). Always use a series resistor.',
   keywords: 'light diode lamp indicator',
   props: [
@@ -234,7 +234,7 @@ const led = {
 };
 
 const rgbled = {
-  type: 'rgb-led', title: 'RGB LED (common cathode)', category: 'Output', prefix: 'LED',
+  type: 'rgb-led', bendable: true, title: 'RGB LED (common cathode)', category: 'Output', prefix: 'LED',
   description: 'Three LEDs (red, green, blue) in one package sharing the long cathode leg (GND). Mix colours by driving each leg.',
   keywords: 'rgb led colour multicolor',
   props: [],
@@ -270,7 +270,7 @@ const DIODES = {
   'Zener 3.3V': { vf: 0.7, n: 1.8, zener: 3.3, desc: 'Regulates to 3.3V in reverse' },
 };
 const diode = {
-  type: 'diode', title: 'Diode', category: 'Basic', prefix: 'D',
+  type: 'diode', bendable: true, title: 'Diode', category: 'Basic', prefix: 'D',
   description: 'Lets current flow one way only (from anode to the striped cathode).',
   keywords: 'rectifier 1n4007 1n4148 schottky zener flyback',
   props: [{ key: 'model', label: 'Type', kind: 'select', default: '1N4007', options: Object.keys(DIODES) }],
@@ -368,7 +368,7 @@ function to92bb(label, ids) {
   return { svg: s, pins: Object.fromEntries(ids.map((id, i) => [id, [i * 10, 0]])), box: [-3, -25, 26, 31] };
 }
 const transistor = {
-  type: 'transistor', title: 'Transistor (BJT)', category: 'Basic', prefix: 'Q',
+  type: 'transistor', bendable: true, title: 'Transistor (BJT)', category: 'Basic', prefix: 'Q',
   description: 'A small current into the Base lets a larger current flow from Collector to Emitter (NPN). Used as an electronic switch.',
   keywords: 'npn pnp bjt 2n2222 bc547 2n3904 2n3906 switch amplifier',
   props: [{ key: 'model', label: 'Model', kind: 'select', default: '2N2222 (NPN)', options: Object.keys(BJTS) }],

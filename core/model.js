@@ -1,13 +1,15 @@
 // Document model and operations. Every edit — from the UI, the CLI or an AI agent — is an op
 // applied by applyOps(), so all clients share one behaviour and one undo history.
-import { LIB, getDef, defaultProps, geom, pinsOf } from './library.js';
+import { LIB, getDef, defaultProps, geom, pinsOf, registerCustom, setCustomBuilder } from './library.js';
+import { buildCustomDef, normalizeSpec } from './custom.js';
+setCustomBuilder(buildCustomDef);
 import { uid, clone, xform, xformBox, snap, VIEWS } from './util.js';
 
 export const FORMAT = 'benchtop/1';
 
 export function newDoc(name = 'Untitled circuit') {
   const now = new Date().toISOString();
-  return { format: FORMAT, name, created: now, modified: now, parts: {}, wires: {}, notes: {}, code: { text: DEFAULT_SKETCH, fqbn: '' }, meta: {} };
+  return { format: FORMAT, name, created: now, modified: now, parts: {}, wires: {}, notes: {}, code: { text: DEFAULT_SKETCH, fqbn: '' }, meta: {}, customParts: {} };
 }
 
 export const DEFAULT_SKETCH = `// Write your Arduino sketch here.
@@ -34,12 +36,21 @@ export function placement(part, view) {
   return part.views?.[view] || { x: 0, y: 0, rot: 0 };
 }
 
+// Local pin positions of a part in a view, including bent legs (breadboard view).
+export function localPins(part, view) {
+  const g = geom(part.type, part.props, view);
+  if (!g) return {};
+  if (view !== 'bb' || !part.legs) return g.pins;
+  const out = { ...g.pins };
+  for (const [id, p] of Object.entries(part.legs)) if (out[id] && Array.isArray(p)) out[id] = p;
+  return out;
+}
+
 // World-space pin position of part.pin in view (or null).
 export function pinPos(doc, partId, pinId, view) {
   const part = doc.parts[partId];
   if (!part || !partInView(part, view)) return null;
-  const g = geom(part.type, part.props, view);
-  const lp = g?.pins?.[pinId];
+  const lp = localPins(part, view)[pinId];
   if (!lp) return null;
   return xform(lp, placement(part, view));
 }
@@ -47,7 +58,23 @@ export function pinPos(doc, partId, pinId, view) {
 export function partBox(part, view) {
   const g = geom(part.type, part.props, view);
   if (!g) return null;
-  return xformBox(g.box, placement(part, view));
+  let b = g.box;
+  if (view === 'bb' && part.legs) {
+    const pts = Object.values(part.legs).filter(Array.isArray);
+    const x0 = Math.min(b[0], ...pts.map(q => q[0] - 2)), y0 = Math.min(b[1], ...pts.map(q => q[1] - 2));
+    const x1 = Math.max(b[0] + b[2], ...pts.map(q => q[0] + 2)), y1 = Math.max(b[1] + b[3], ...pts.map(q => q[1] + 2));
+    b = [x0, y0, x1 - x0, y1 - y0];
+  }
+  return xformBox(b, placement(part, view));
+}
+
+// Inverse of the placement transform: world point → part-local coordinates.
+export function toLocal(p, pl) {
+  let x = p[0] - (pl.x || 0), y = p[1] - (pl.y || 0);
+  const r = ((pl.rot || 0) % 360 + 360) % 360, a = -r * Math.PI / 180, c = Math.round(Math.cos(a) * 1e9) / 1e9, s = Math.round(Math.sin(a) * 1e9) / 1e9;
+  let X = x * c - y * s, Y = x * s + y * c;
+  if (pl.flip) X = -X;
+  return [Math.round(X * 100) / 100, Math.round(Y * 100) / 100];
 }
 
 export function endPos(doc, end, view) {
@@ -150,9 +177,20 @@ export const WIRE_COLORS = { red: '#d9363e', black: '#262626', blue: '#2d63c8', 
 
 export function applyOp(doc, op) {
   switch (op.op) {
+    case 'defineType': {
+      const spec = normalizeSpec(op.spec || {});
+      const def = registerCustom(spec);
+      doc.customParts = doc.customParts || {};
+      doc.customParts[def.type] = spec;
+      // existing parts of this type: drop wires to pins that no longer exist
+      const ids = new Set(def.pins.map(p => p.id));
+      for (const w of Object.values(doc.wires)) for (const k of ['a', 'b']) if (w[k].part && doc.parts[w[k].part]?.type === def.type && !ids.has(w[k].pin)) delete doc.wires[w.id];
+      return { type: def.type };
+    }
     case 'addPart': {
       const def = getDef(op.type);
       if (!def) throw new Error(`Unknown part type "${op.type}". Use search_parts to find types.`);
+      if (def.custom) { doc.customParts = doc.customParts || {}; if (!doc.customParts[def.type]) doc.customParts[def.type] = def.spec; }
       const id = op.id && !doc.parts[op.id] ? op.id : uid('p');
       const props = { ...defaultProps(def), ...(op.props || {}) };
       let label = op.label || nextLabel(doc, def.prefix || 'P');
@@ -173,6 +211,11 @@ export function applyOp(doc, op) {
       const part = findPart(doc, op.id);
       if (!part) throw new Error(`No part "${op.id}"`);
       if (op.props) for (const [k, v] of Object.entries(op.props)) { if (v === null) delete part.props[k]; else part.props[k] = v; }
+      if (op.legs !== undefined) {
+        if (!getDef(part.type).bendable && op.legs) throw new Error(`${part.label} doesn't have bendable legs`);
+        if (!op.legs || !Object.keys(op.legs).length) delete part.legs;
+        else { part.legs = { ...(part.legs || {}) }; for (const [k, v] of Object.entries(op.legs)) { if (v === null) delete part.legs[k]; else part.legs[k] = [Number(v[0] ?? v.x), Number(v[1] ?? v.y)]; } if (!Object.keys(part.legs).length) delete part.legs; }
+      }
       if (op.label && op.label !== part.label) {
         if (Object.values(doc.parts).some(p => p !== part && p.label === op.label)) throw new Error(`Label ${op.label} is already used`);
         part.label = op.label;
@@ -306,6 +349,8 @@ export function migrate(d) {
   d.notes = d.notes || {};
   d.code = d.code || { text: DEFAULT_SKETCH, fqbn: '' };
   d.meta = d.meta || {};
+  d.customParts = d.customParts || {};
+  for (const spec of Object.values(d.customParts)) { try { registerCustom(spec); } catch { /* ignore broken spec */ } }
   for (const p of Object.values(d.parts)) {
     if (!LIB[p.type]) { delete d.parts[p.id]; continue; }
     p.props = { ...defaultProps(LIB[p.type]), ...(p.props || {}) };
@@ -328,8 +373,7 @@ export function partsOnBreadboard(doc, bbPartId) {
   const out = [];
   for (const p of Object.values(doc.parts)) {
     if (p.id === bbPartId || !partInView(p, 'bb') || getDef(p.type).breadboard) continue;
-    const pg = geom(p.type, p.props, 'bb');
-    const pins = Object.values(pg.pins);
+    const pins = Object.values(localPins(p, 'bb'));
     if (!pins.length) continue;
     const inCount = pins.filter(lp => { const w = xform(lp, placement(p, 'bb')); return holes.has(Math.round(w[0]) + ',' + Math.round(w[1])); }).length;
     if (inCount > 0 && inCount >= Math.min(pins.length, 2)) out.push(p.id);

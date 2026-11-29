@@ -30,6 +30,7 @@ const HELP = `benchtop — control the Benchtop circuit editor
   benchtop add <type> [key=value…] [--label R5] [--hole e12 --pin anode --rot 0]
   benchtop set <LABEL> key=value…      change properties (io='{"D13":"HIGH"}')
   benchtop place <LABEL> <hole> [--pin P] [--rot 90]
+  benchtop bend <LABEL> <pin> <hole>          bend a leg to another hole
   benchtop move <LABEL> <view> <x> <y> [--rot 90]
   benchtop connect <A.pin> <B.pin> [--view sch|bb|pcb] [--color red]
   benchtop rm <LABEL | wire-id>
@@ -67,6 +68,7 @@ async function main() {
     }
     case 'set': { const label = args.shift(); out(await post(`projects/${P}/ops`, { ops: [{ op: 'updatePart', id: label, props: parseProps(args) }] })); return; }
     case 'place': out(await post(`projects/${P}/place`, { part: args[0], hole: args[1], pin: flags.pin, rot: flags.rot })); return;
+    case 'bend': out(await post(`projects/${P}/bend`, { part: args[0], pin: args[1], to: args[2] })); return;
     case 'move': out(await post(`projects/${P}/ops`, { ops: [{ op: 'movePart', id: args[0], view: args[1], x: Number(args[2]), y: Number(args[3]), ...(flags.rot ? { rot: Number(flags.rot) } : {}) }] })); return;
     case 'connect': out(await post(`projects/${P}/connect`, { from: args[0], to: args[1], view: flags.view || 'sch', color: flags.color, layer: flags.layer })); return;
     case 'rm': {

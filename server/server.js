@@ -10,13 +10,14 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { newDoc, applyOps, migrate } from '../core/model.js';
-import { LIB, describeDef, searchLibrary, getDef } from '../core/library.js';
+import { LIB, describeDef, searchLibrary, getDef, registerCustom } from '../core/library.js';
+import { normalizeSpec } from '../core/custom.js';
 import { computeNets, netlistJSON, routingStatus } from '../core/netlist.js';
 import { simulate } from '../core/sim.js';
 import { checkCircuit, bomCSV, bom, spice, describe, breadboardMap, breadboardShorts } from '../core/check.js';
 import { renderView, partPreviewSVG } from '../core/render.js';
 import { autoroute, arrangeSchematic, rerouteWires } from '../core/autoroute.js';
-import { placeOnBreadboardOps, connectOps } from '../core/agent.js';
+import { placeOnBreadboardOps, connectOps, bendLegOps } from '../core/agent.js';
 import { TEMPLATES, buildTemplate } from '../core/templates.js';
 import { gerberZip } from '../core/gerber.js';
 import { slug, VIEWS, clone } from '../core/util.js';
@@ -36,6 +37,13 @@ try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; 
 const saveState = () => fs.writeFile(STATE_FILE, JSON.stringify(state), () => {});
 
 const fileFor = id => path.join(DATA, id + '.benchtop.json');
+
+// ───────── user parts library (parts editor) ─────────
+const PARTS_FILE = path.join(DATA, 'my-parts.json');
+let myParts = {};
+try { myParts = JSON.parse(fs.readFileSync(PARTS_FILE, 'utf8')); } catch { /* none yet */ }
+for (const spec of Object.values(myParts)) { try { registerCustom(spec); } catch (e) { console.error('bad custom part', e.message); } }
+const saveParts = () => fs.writeFileSync(PARTS_FILE, JSON.stringify(myParts, null, 1));
 
 function loadProject(id) {
   if (projects.has(id)) return projects.get(id);
@@ -285,6 +293,22 @@ async function api(req, res, url) {
     return send(res, 200, list.map(d => describeDef(d, q.get('pins') === '1')));
   }
 
+  if (parts[0] === 'custom-parts') {
+    if (M === 'GET') return send(res, 200, Object.values(myParts));
+    if (M === 'POST') {
+      const spec = normalizeSpec(body.spec || body);
+      if (LIB[spec.type] && !LIB[spec.type].custom) throw httpError(400, `"${spec.type}" is a built-in part type — choose another name`);
+      registerCustom(spec);
+      myParts[spec.type] = spec; saveParts();
+      broadcast('parts', { type: spec.type });
+      let rev;
+      if (body.project) { const p = getProject(body.project); commit(p, [{ op: 'defineType', spec }], { ...meta, label: `Define part ${spec.title}` }); rev = p.rev; }
+      const def = LIB[spec.type];
+      return send(res, 200, { type: spec.type, title: def.title, pins: def.pins.map(p => `${p.id} (${p.name})`), rev });
+    }
+    if (M === 'DELETE' && parts[1]) { delete myParts[decodeURIComponent(parts[1])]; saveParts(); broadcast('parts', {}); return send(res, 200, { ok: true }); }
+  }
+
   if (parts[0] === 'templates') return send(res, 200, Object.entries(TEMPLATES).map(([id, t]) => ({ id, title: t.title, description: t.description })));
 
   if (parts[0] === 'current') return send(res, 200, { id: state.current });
@@ -397,6 +421,12 @@ async function api(req, res, url) {
       const warnings = breadboardShorts(p.doc, lbl).map(w => w.msg);
       if (Object.keys(pins).length < total) warnings.push(`${total - Object.keys(pins).length} of ${total} pins are not in a breadboard hole.`);
       return send(res, 200, { rev: p.rev, results, pins, ...(warnings.length ? { warnings } : {}) });
+    }
+    case 'bend': {
+      const ops = bendLegOps(p.doc, body.part, body.pin, body.to);
+      commit(p, ops, { ...meta, label: `Bend ${body.part}.${body.pin} → ${body.to}` });
+      const lbl = p.doc.parts[ops[0].id]?.label;
+      return send(res, 200, { rev: p.rev, pins: breadboardMap(p.doc)?.[lbl] || {}, warnings: breadboardShorts(p.doc, lbl).map(w => w.msg) });
     }
     case 'connect': {
       const ops = connectOps(p.doc, body.from, body.to, body);

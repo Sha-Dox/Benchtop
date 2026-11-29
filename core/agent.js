@@ -1,6 +1,6 @@
 // Higher-level editing helpers shared by the UI, templates, the CLI and the MCP server.
 import { getDef, geom, pinsOf } from './library.js';
-import { applyOps, findPart, matchPin, pinPos, placement, resolvePin, newDoc } from './model.js';
+import { applyOps, findPart, matchPin, pinPos, placement, resolvePin, newDoc, localPins, toLocal } from './model.js';
 import { xform, snap } from './util.js';
 import { routeOne } from './autoroute.js';
 
@@ -21,10 +21,10 @@ export function placeOnBreadboardOps(doc, partRef, holeRef, opts = {}) {
   const bb = findBreadboard(doc, boardRef);
   const holeId = matchPin(bb, hole);
   const H = pinPos(doc, bb.id, holeId, 'bb');
-  const g = geom(part.type, part.props, 'bb');
-  const pinId = opts.pin != null ? matchPin(part, opts.pin) : Object.keys(g.pins)[0];
+  const lp = localPins(part, 'bb');
+  const pinId = opts.pin != null ? matchPin(part, opts.pin) : Object.keys(lp)[0];
   const rot = opts.rot != null ? Number(opts.rot) : placement(part, 'bb').rot || 0;
-  const q = xform(g.pins[pinId], { x: 0, y: 0, rot });
+  const q = xform(lp[pinId], { x: 0, y: 0, rot });
   return [{ op: 'movePart', id: part.id, view: 'bb', x: H[0] - q[0], y: H[1] - q[1], rot }];
 }
 
@@ -74,4 +74,18 @@ export class Builder {
   place(label, hole, opts = {}) { this.apply(placeOnBreadboardOps(this.doc, label, hole, opts)); return this; }
   move(label, view, x, y, rot = 0) { this.apply([{ op: 'movePart', id: label, view, x, y, rot }]); return this; }
   wire(view, from, to, opts = {}) { this.apply(connectOps(this.doc, from, to, { ...opts, view })); return this; }
+}
+
+// Bend one leg of a part (resistor, LED…) so that pin reaches a breadboard hole or any pin.
+export function bendLegOps(doc, partRef, pinRef, targetRef) {
+  const part = findPart(doc, partRef);
+  if (!part) throw new Error(`No part "${partRef}"`);
+  if (!getDef(part.type).bendable) throw new Error(`${part.label} (${getDef(part.type).title}) doesn't have bendable legs`);
+  const pin = matchPin(part, pinRef);
+  let target = String(targetRef);
+  if (!target.includes('.')) { const bb = findBreadboard(doc); target = bb.label + '.' + target; }
+  const t = resolvePin(doc, target);
+  const w = pinPos(doc, t.part, t.pin, 'bb');
+  if (!w) throw new Error(`${target} isn't in the breadboard view`);
+  return [{ op: 'updatePart', id: part.id, legs: { [pin]: toLocal(w, placement(part, 'bb')) } }];
 }

@@ -19,6 +19,13 @@ export function partInner(part, view, simState) {
   const g = geom(part.type, part.props, view);
   if (!g) return '';
   let s = g.svg;
+  if (view === 'bb' && part.legs) {
+    for (const [id, q] of Object.entries(part.legs)) {
+      const o = g.pins[id];
+      if (!o || !Array.isArray(q)) continue;
+      s += `<path d="M ${o[0]} ${o[1]} L ${q[0]} ${q[1]}" stroke="#9aa0a6" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="${q[0]}" cy="${q[1]}" r="1" fill="#80868c"/>`;
+    }
+  }
   if (simState !== undefined && simState !== null) {
     const def = getDef(part.type);
     if (def.overlay) { try { s += def.overlay({ ...defaultProps(def), ...part.props }, simState, view) || ''; } catch { /* ignore */ } }

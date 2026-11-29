@@ -9,7 +9,7 @@ const { rect, circle, text, line, path, leg } = D;
 const two = [{ id: '1', name: 'Pin 1', kind: 'passive' }, { id: '2', name: 'Pin 2', kind: 'passive' }];
 
 const lamp = {
-  type: 'lamp', title: 'Light Bulb', category: 'Output', prefix: 'LP',
+  type: 'lamp', bendable: true, title: 'Light Bulb', category: 'Output', prefix: 'LP',
   description: 'Small incandescent bulb (6V). Glows brighter with more current; works either way round.',
   keywords: 'lamp bulb light incandescent',
   props: [{ key: 'voltage', label: 'Rated voltage', kind: 'select', default: '6V', options: ['3V', '6V', '12V'] }],
@@ -29,7 +29,7 @@ const lamp = {
 
 const FUSES = { '100mA': 0.1, '250mA': 0.25, '500mA': 0.5, '1A': 1, '2A': 2, '5A': 5 };
 const fuse = {
-  type: 'fuse', title: 'Fuse', category: 'Power', prefix: 'F',
+  type: 'fuse', bendable: true, title: 'Fuse', category: 'Power', prefix: 'F',
   description: 'Protects the circuit: it blows (opens) if too much current flows.',
   keywords: 'fuse protection overcurrent',
   props: [{ key: 'rating', label: 'Rating', kind: 'select', default: '500mA', options: Object.keys(FUSES) }, { key: 'blown', label: 'Blown', kind: 'bool', default: false }],
@@ -91,7 +91,7 @@ const reed = simpleSwitch('reed-switch', 'Reed Switch', 'Glass switch that close
   on => leg(0, -6, 0, -10) + leg(10, -6, 10, -10) + rect(-4, -20, 18, 8, { fill: '#e8f3ef', stroke: '#9fb8ad', w: 0.6, rx: 4, opacity: 0.9 }) + line(-1, -16, on ? 6 : 4.5, on ? -16 : -17.5, { stroke: '#8a8f96', w: 1 }) + line(11, -16, on ? 5 : 6.5, on ? -16 : -14.5, { stroke: '#8a8f96', w: 1 }));
 
 const photoT = {
-  type: 'phototransistor', title: 'Phototransistor', category: 'Input', prefix: 'Q',
+  type: 'phototransistor', bendable: true, title: 'Phototransistor', category: 'Input', prefix: 'Q',
   description: 'Light sensor: more light lets more current flow from Collector to Emitter.',
   keywords: 'phototransistor light sensor ir receiver',
   props: [{ key: 'light', label: 'Light level', kind: 'range', default: 50, min: 0, max: 100, unit: '%', sim: true }],

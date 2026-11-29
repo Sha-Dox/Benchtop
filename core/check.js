@@ -1,7 +1,7 @@
 // Circuit check (ERC/DRC), bill of materials, SPICE export and a plain-English description.
 import { getDef, pinsOf, valueOf, defaultProps, geom, busesOf } from './library.js';
 import { computeNets, routingStatus, splitKey, netlistJSON } from './netlist.js';
-import { partInView, placement, partBox, wirePoints } from './model.js';
+import { partInView, placement, partBox, wirePoints, localPins } from './model.js';
 import { simulate } from './sim.js';
 import { parseValue, VIEW_NAMES, xform, distToSeg, dist, segSegDist } from './util.js';
 
@@ -220,10 +220,9 @@ export function breadboardMap(doc) {
   for (const p of Object.values(doc.parts)) {
     const def = getDef(p.type);
     if (def.breadboard || !partInView(p, 'bb')) continue;
-    const g = geom(p.type, p.props, 'bb');
     const m = {};
     let any = false;
-    for (const [id, lp] of Object.entries(g.pins)) {
+    for (const [id, lp] of Object.entries(localPins(p, 'bb'))) {
       const w = xform(lp, placement(p, 'bb'));
       const h = holes.get(Math.round(w[0]) + ',' + Math.round(w[1]));
       if (h) { m[id] = h; any = true; }

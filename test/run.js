@@ -84,6 +84,20 @@ await test('legs shorted in one strip are reported', () => {
   b.add('arduino-nano', 'U1'); b.place('U1', 'd3', { pin: 'D12' });
   assert.ok(!checkCircuit(b.doc).issues.some(i => /U1: .*shorted/.test(i.msg)), 'nano straddling is fine');
 });
+await test('bent legs move a pin to another hole', async () => {
+  const { bendLegOps } = await import('../core/agent.js');
+  const b = new Builder();
+  b.add('breadboard-half', 'BB1', {}, { bb: { x: 0, y: 0 } }); b.add('led', 'LED1'); b.add('resistor', 'R1');
+  b.place('LED1', 'e10', { pin: 'cathode' });
+  b.apply(bendLegOps(b.doc, 'LED1', 'anode', 'e14'));
+  assert.equal(breadboardMap(b.doc).LED1.anode, 'BB1.e14');
+  b.place('R1', 'a14', { pin: '1' });
+  assert.ok(netlistJSON(b.doc).some(n => n.pins.some(p => p.startsWith('LED1.anode')) && n.pins.some(p => p.startsWith('R1.1'))));
+  b.apply([{ op: 'movePart', id: 'LED1', view: 'bb', x: 30, y: 200, rot: 90 }]);
+  b.place('LED1', 'f20', { pin: 'cathode' });
+  assert.ok(breadboardMap(b.doc).LED1.anode, 'bent leg follows rotation');
+  assert.throws(() => bendLegOps(b.doc, 'BB1', '1', 'a1'), /bendable/);
+});
 await test('connections in one view become ratsnest in the others', () => {
   const b = new Builder();
   b.add('resistor', 'R1'); b.add('led', 'LED1');
