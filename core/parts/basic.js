@@ -134,7 +134,7 @@ const capacitor = {
   },
   sch: () => D.schCap(false),
   pcb: () => D.footprint({ '1': { x: 0, y: 0, shape: 'rect' }, '2': { x: 10, y: 0 } }, `<rect x="-5" y="-4" width="20" height="8" rx="3"/>`, [-6, -5, 22, 10]),
-  sim: () => [{ t: 'C', n: 'C', a: '1', b: '2' }],
+  sim: p => [{ t: 'C', n: 'C', a: '1', b: '2', c: parseValue(p.capacitance) || 1e-7 }],
 };
 
 const electrolytic = {
@@ -155,7 +155,7 @@ const electrolytic = {
   },
   sch: () => { const c = D.schCap(true); return { ...c, pins: { '+': [0, 0], '-': [40, 0] } }; },
   pcb: () => D.fpRadial(['+', '-'], 22, 10, true),
-  sim: () => [{ t: 'C', n: 'C', a: '+', b: '-', polar: true }],
+  sim: p => [{ t: 'C', n: 'C', a: '+', b: '-', c: parseValue(p.capacitance) || 1e-4, polar: true }],
 };
 
 const inductor = {
@@ -172,7 +172,7 @@ const inductor = {
   },
   sch: () => D.schInductor(),
   pcb: () => D.fpAxial(40),
-  sim: () => [{ t: 'R', n: 'L', a: '1', b: '2', r: 0.05 }],
+  sim: p => [{ t: 'L', n: 'L', a: '1', b: '2', l: parseValue(p.inductance) || 1e-4 }, { t: 'R', n: 'RS', a: '1', b: '2', r: 1e6 }],
 };
 
 const crystal = {
@@ -595,5 +595,43 @@ const multimeter = {
   },
 };
 
-export default [resistor, potentiometer, photocell, thermistor, capacitor, electrolytic, inductor, crystal, led, rgbled, diode,
+const oscilloscope = {
+  type: 'oscilloscope', title: 'Oscilloscope', category: 'Tools', prefix: 'OSC',
+  description: 'Shows how voltages change over time while simulating — watch capacitors charge and 555 timers oscillate. CH1/CH2 are measured against GND.',
+  keywords: 'oscilloscope scope waveform graph signal time',
+  props: [{ key: 'volts', label: 'Volts / division', kind: 'select', default: '2', options: ['0.5', '1', '2', '5'] }, { key: 'window', label: 'Time window', kind: 'select', default: '2 s', options: ['0.1 s', '0.5 s', '2 s'] }],
+  views: ['bb', 'sch'],
+  pins: [{ id: 'CH1', name: 'Channel 1 (yellow probe)', kind: 'passive' }, { id: 'CH2', name: 'Channel 2 (blue probe)', kind: 'passive' }, { id: 'GND', name: 'Ground clip', kind: 'passive' }],
+  bb() {
+    let s = path('M 0 0 C 0 -16 -18 -16 -22 -30', { stroke: '#e6b800', w: 2 }) + path('M 10 0 C 10 -16 12 -20 10 -30', { stroke: '#2d63c8', w: 2 }) + path('M 20 0 C 20 -16 36 -16 40 -30', { stroke: '#222', w: 2 });
+    for (const x of [0, 10, 20]) s += rect(x - 1.2, -6, 2.4, 6, { fill: '#c0c0c0' });
+    s += rect(-60, -140, 140, 110, { fill: '#3a3f46', rx: 6 }) + rect(-52, -132, 100, 76, { fill: '#0b1a12', rx: 2 });
+    for (let i = 1; i < 5; i++) s += line(-52 + i * 20, -132, -52 + i * 20, -56, { stroke: '#1d3b2a', w: 0.4 });
+    for (let i = 1; i < 4; i++) s += line(-52, -132 + i * 19, 48, -132 + i * 19, { stroke: '#1d3b2a', w: 0.4 });
+    s += circle(64, -120, 6, { fill: '#555' }) + circle(64, -100, 6, { fill: '#555' }) + text(-2, -44, 'CH1  CH2  GND', { size: 5, fill: '#ccc' });
+    return { svg: s, pins: { CH1: [0, 0], CH2: [10, 0], GND: [20, 0] }, box: [-60, -140, 140, 141] };
+  },
+  sch: () => D.schBox({ left: ['CH1', 'CH2', 'GND'], title: 'SCOPE', width: 40 }),
+  sim: () => [{ t: 'R', n: 'R1', a: 'CH1', b: 'GND', r: 1e7 }, { t: 'R', n: 'R2', a: 'CH2', b: 'GND', r: 1e7 }],
+  simState(p, r) {
+    const win = parseFloat(p.window) || 2;
+    const h = r.hist;
+    const v1 = (r.v.CH1 ?? 0) - (r.v.GND ?? 0), v2 = (r.v.CH2 ?? 0) - (r.v.GND ?? 0);
+    if (!h || !h.t.length) return { now: [v1, v2], win, pts1: [], pts2: [], t: r.t };
+    const t1 = h.t[h.t.length - 1], t0 = t1 - win;
+    const step = Math.max(1, Math.floor(h.t.length / 300));
+    const pts1 = [], pts2 = [];
+    for (let i = 0; i < h.t.length; i += step) { if (h.t[i] < t0) continue; pts1.push([(h.t[i] - t0) / win, h.ch1[i]]); pts2.push([(h.t[i] - t0) / win, h.ch2[i]]); }
+    return { now: [v1, v2], win, pts1, pts2, t: r.t };
+  },
+  overlay(p, st, view) {
+    if (!st || view !== 'bb') return '';
+    const vd = parseFloat(p.volts) || 1;
+    const X = f => -52 + f * 100, Y = v => -56 - Math.max(-1, Math.min(77, v / vd * 19));
+    const pl = (pts, c) => pts.length > 1 ? `<polyline points="${pts.map(([f, v]) => X(f).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="1"/>` : `<line x1="-52" x2="48" y1="${Y(c === '#ffd23f' ? st.now[0] : st.now[1])}" y2="${Y(c === '#ffd23f' ? st.now[0] : st.now[1])}" stroke="${c}" stroke-width="1"/>`;
+    return `<g pointer-events="none">${pl(st.pts2, '#58a6ff')}${pl(st.pts1, '#ffd23f')}<text x="-50" y="-126" font-size="5" fill="#ffd23f" font-family="${D.MONO}">CH1 ${st.now[0].toFixed(2)}V</text><text x="0" y="-126" font-size="5" fill="#58a6ff" font-family="${D.MONO}">CH2 ${st.now[1].toFixed(2)}V</text><text x="46" y="-60" font-size="4" fill="#7a8" text-anchor="end" font-family="${D.MONO}">${vd}V/div · ${st.win}s</text></g>`;
+  },
+};
+
+export default [oscilloscope, resistor, potentiometer, photocell, thermistor, capacitor, electrolytic, inductor, crystal, led, rgbled, diode,
   pushbutton, slideswitch, toggleswitch, transistor, mosfet, regulator, battery9v, aapack, supply, buzzer, speaker, motor, servo, multimeter];

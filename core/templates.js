@@ -130,6 +130,39 @@ export const TEMPLATES = {
       return finish(b);
     },
   },
+  blinker555: {
+    title: '555 LED blinker',
+    description: 'A 555 timer flashes an LED about once a second — no code. Simulate to watch it blink and see the capacitor charge on the oscilloscope.',
+    build() {
+      const b = new Builder(newDoc('555 LED blinker'));
+      b.add('breadboard-half', 'BB1', {}, { bb: { x: 0, y: 0 } });
+      b.add('battery-9v', 'BAT1');
+      b.add('ic-555', 'U1'); b.add('resistor', 'R1', { resistance: '10kΩ' }); b.add('resistor', 'R2', { resistance: '47kΩ' });
+      b.add('electrolytic', 'C1', { capacitance: '10µF' }); b.add('resistor', 'R3', { resistance: '470Ω' }); b.add('led', 'LED1', { color: 'Red' });
+      b.add('oscilloscope', 'OSC1', {}, { bb: { x: 380, y: 300 } });
+      b.place('BAT1', 'TP1', { pin: '+' });
+      b.place('U1', 'e10', { pin: '8' });
+      b.place('R1', 'TP11', { pin: '1', rot: 90 });
+      b.place('R2', 'b11', { pin: '1' });
+      b.place('C1', 'd15', { pin: '+' });
+      b.place('R3', 'h12', { pin: '1' });
+      b.place('LED1', 'i15', { pin: 'cathode' });
+      b.wire('bb', 'BB1.a10', 'BB1.TP9', { color: 'red' });
+      b.wire('bb', 'BB1.j13', 'BB1.BP13', { color: 'red' });
+      b.wire('bb', 'BB1.TP29', 'BB1.BP29', { color: 'red' });
+      b.wire('bb', 'BB1.TN28', 'BB1.BN28', { color: 'black' });
+      b.wire('bb', 'BB1.j10', 'BB1.BN10', { color: 'black' });
+      b.wire('bb', 'BB1.c15', 'BB1.c12', { color: 'green' });
+      b.wire('bb', 'BB1.g11', 'BB1.d12', { color: 'green' });
+      b.wire('bb', 'BB1.a16', 'BB1.TN16', { color: 'black' });
+      b.wire('bb', 'BB1.j15', 'BB1.BN15', { color: 'black' });
+      b.wire('bb', 'OSC1.CH1', 'BB1.e15', { color: 'yellow' });
+      b.wire('bb', 'OSC1.CH2', 'BB1.j12', { color: 'blue' });
+      b.wire('bb', 'OSC1.GND', 'BB1.BN25', { color: 'black' });
+      b.apply([{ op: 'addNote', view: 'bb', x: 0, y: 250, w: 230, h: 40, text: 'Press ▶ Simulate: the LED blinks and the scope shows\nthe capacitor (yellow) and the 555 output (blue).' }]);
+      return finish(b);
+    },
+  },
   empty: {
     title: 'Empty breadboard',
     description: 'Start from scratch with a full-size breadboard.',

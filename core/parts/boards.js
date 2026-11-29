@@ -6,17 +6,12 @@ export const IO_OPTIONS = ['INPUT', 'HIGH', 'LOW', 'INPUT_PULLUP'];
 
 // Simulation for a dev board: supply pins are sources, IO pins follow the per-pin mode table (props.io).
 export function mcuSim({ supplies, gnd, io, logic }) {
-  return (p) => {
+  return () => {
     const el = [];
     const g = gnd[0];
     supplies.forEach(([pin, v], i) => el.push({ t: 'V', n: 'S' + i, p: pin, m: g, v, r: 0.05 }));
-    const modes = p.io || {};
-    for (const pin of io) {
-      const m = modes[pin];
-      if (m === 'HIGH') el.push({ t: 'V', n: 'IO_' + pin, p: pin, m: g, v: logic, r: 25 });
-      else if (m === 'LOW') el.push({ t: 'V', n: 'IO_' + pin, p: pin, m: g, v: 0, r: 25 });
-      else if (m === 'INPUT_PULLUP') el.push({ t: 'V', n: 'IO_' + pin, p: pin, m: g, v: logic, r: 35000 });
-    }
+    // every IO pin is driven according to its mode (Inspector table or the running sketch)
+    for (const pin of io) el.push({ t: 'IO', n: 'IO_' + pin, pin, p: pin, m: g, logic });
     return el;
   };
 }
@@ -24,18 +19,18 @@ export function mcuSim({ supplies, gnd, io, logic }) {
 export function mcuState(io, logic, analog = []) {
   return (p, r) => {
     const reads = {};
+    const modes = { ...(p.io || {}), ...(r.io || {}) };
     for (const pin of io) {
       const v = r.v[pin];
       if (v == null) continue;
-      const mode = (p.io || {})[pin] || 'INPUT';
+      const mode = modes[pin] || 'INPUT';
       if (mode === 'INPUT' || mode === 'INPUT_PULLUP') {
         reads[pin] = { v, digital: v > logic * 0.6 ? 'HIGH' : v < logic * 0.3 ? 'LOW' : 'undefined', analog: analog.includes(pin) ? Math.round(Math.max(0, Math.min(1, v / logic)) * 1023) : null };
       } else {
-        const i = r.i['IO_' + pin];
-        reads[pin] = { v, out: mode, current: i == null ? 0 : i };
+        reads[pin] = { v, out: mode.startsWith('PWM:') ? `PWM ${mode.slice(4)}` : mode, current: r.i['IO_' + pin] || 0 };
       }
     }
-    return { reads };
+    return { reads, logic };
   };
 }
 
@@ -104,7 +99,7 @@ const arduinoUno = {
   simState: mcuState(UNO_IO, 5, ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']),
   overlay(p, st, view) {
     if (view !== 'bb' || !st) return '';
-    const on = (p.io || {}).D13 === 'HIGH';
+    const on = (st.reads?.D13?.v ?? 0) > 2.5;
     return `<rect x="251" y="78" width="6" height="4" fill="#3cff70" opacity=".95" pointer-events="none"/>` + (on ? `<rect x="104" y="40" width="6" height="4" fill="#ffc400" pointer-events="none"/><circle cx="107" cy="42" r="7" fill="#ffc400" opacity=".35" pointer-events="none"/>` : '');
   },
 };

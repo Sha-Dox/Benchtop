@@ -206,6 +206,7 @@ export class Inspector {
       case 'bool': return `<div class="field"><label>${esc(pd.label)}</label><label class="toggle"><input type="checkbox" data-prop="${pd.key}" data-bool ${value === true || value === 'true' ? 'checked' : ''}><span></span></label>${help}</div>`;
       case 'textarea': return `<div class="field"><label for="${id}">${esc(pd.label)}</label><textarea id="${id}" data-prop="${pd.key}">${esc(value)}</textarea>${help}</div>`;
       case 'pinmodes': {
+        if (S.sim.on && S.sim.runner?.running && S.sim.runner.mcu?.id === part.id) return `<div style="margin:12px 0 4px;font-size:12px;color:var(--sim);font-weight:600">Pins are controlled by the running sketch</div><div style="font-size:11px;color:var(--text-3)">Untick “running” in the simulation panel to set them by hand.</div>`;
         const io = value || {};
         const rows = pd.pins.map(pin => `<label>${pin}<select data-io="${pin}">${pd.options.map(o => `<option ${(io[pin] || 'INPUT') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`).join('');
         return `<div style="margin:12px 0 4px;font-size:12px;color:var(--text-2);font-weight:600">${esc(pd.label)}</div><div style="font-size:11px;color:var(--text-3);margin-bottom:6px">${esc(pd.help || '')}</div><div class="pinmodes">${rows}</div>`;
@@ -291,7 +292,17 @@ export function renderSimPanel(el) {
     else if (st.reads) for (const [pin, rd] of Object.entries(st.reads)) if (!rd.out && S.nc?.pinNet.get(p.id + ':' + pin)) lines.push([`${p.label} ${pin}`, `${rd.digital}${rd.analog != null ? ` · ${rd.analog}` : ''} (${rd.v.toFixed(2)}V)`]);
   }
   body += lines.map(([a, b]) => `<div class="reading"><span>${esc(a)}</span><code>${esc(b)}</code></div>`).join('');
+  const runner = S.sim.runner;
+  const board = runner?.findBoard?.();
+  if (board) {
+    const hasCode = /void\s+(loop|setup)\s*\(/.test(S.doc.code?.text || '');
+    body += `<div class="reading" style="margin-top:6px"><span>Sketch on ${esc(board.label)}</span><span>${!hasCode ? '<span style="color:var(--text-3)">no sketch in Code tab</span>' : `<label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" data-run ${runner.running ? 'checked' : ''}> ${runner.running ? 'running' : S.sim.sketchError ? '<span style="color:var(--err)">error</span>' : 'stopped'}</label>`}</span></div>`;
+    if (S.sim.sketchError) body += `<div class="issue error" style="margin:4px 0"><span class="i">✕</span><span>${esc(S.sim.sketchError)}</span></div>`;
+    if (S.sim.serial.length) body += `<div style="font-size:11px;color:var(--text-3);margin-top:6px">Serial monitor</div><pre class="serial">${esc(S.sim.serial.slice(-12).map(l => l.text).join('\n'))}</pre>`;
+  }
+  if (S.sim.tr && (S.sim.tr.c.dynamic || runner?.running)) body += `<div class="reading"><span>Circuit time</span><code>${S.sim.tr.t.toFixed(2)} s</code></div>`;
   if (!body) body = `<div style="color:var(--text-3);font-size:12px">Nothing to report yet. Connect a power source (battery or Arduino) to see LEDs light up. Hover pins to read voltages.</div>`;
-  el.innerHTML = `<h4><span class="live"></span>Simulation running${r.ok ? '' : ' (did not fully converge)'}</h4><div class="body">${body}<div style="color:var(--text-3);font-size:11px;margin-top:6px">DC simulation · click buttons/switches on the canvas · set Arduino pin states in the Inspector</div></div>`;
+  el.innerHTML = `<h4><span class="live"></span>Simulation running${r.ok ? '' : ' (did not fully converge)'}</h4><div class="body">${body}<div style="color:var(--text-3);font-size:11px;margin-top:6px">Click buttons/switches on the canvas · hover pins for voltages · the Arduino runs the sketch from the Code tab</div></div>`;
   el.hidden = false;
+  el.querySelector('[data-run]')?.addEventListener('change', e => bus.emit('sim-sketch', e.target.checked));
 }

@@ -5,6 +5,7 @@ import { PartsBin, Inspector, renderSimPanel } from './panels.js';
 import { CodeView } from './code.js';
 import { menu, closeMenus, toast, agentToastMsg, openProjects, exportMenu, openHelp, modalOpen, closeModal } from './dialogs.js';
 import { ICON } from './icons.js';
+import { SketchRunner } from './arduino.js';
 import { getDef, geom, defaultProps } from '/core/library.js';
 import { partInView, placement, partBox, wirePoints, WIRE_COLORS } from '/core/model.js';
 import { checkCircuit, breadboardShorts } from '/core/check.js';
@@ -42,9 +43,51 @@ function updateSimBtn() {
 }
 updateSimBtn();
 
+// ───────── simulation loop (time-based circuits + running sketch) ─────────
+const runner = new SketchRunner({
+  S, getTransient: () => S.sim.tr,
+  onSerial(text, nl) {
+    const L = S.sim.serial;
+    if (!L.length || L[L.length - 1].done) L.push({ text: '', done: false });
+    L[L.length - 1].text += text;
+    if (nl) L[L.length - 1].done = true;
+    if (L.length > 200) L.splice(0, L.length - 200);
+  },
+  onPartProps(id, props) { const p = S.doc.parts[id]; if (p) Object.assign(p.props, props); },
+  onError(e) { S.sim.sketchError = e.message; toast('Sketch error: ' + e.message, 'err'); renderSimPanel($('#simPanel')); },
+});
+S.sim.runner = runner;
+let simRaf = null, lastFrame = 0, lastPanel = 0, lastInsp = 0;
+function simFrame(ts) {
+  simRaf = null;
+  if (!S.sim.on || !S.sim.tr) return;
+  const dt = lastFrame ? Math.min(0.05, (ts - lastFrame) / 1000) : 0.016;
+  lastFrame = ts;
+  if ((S.sim.tr.c.dynamic || runner.running) && !bus.dragging) {
+    S.sim.tr.step(dt);
+    runner.tick();
+    S.sim.result = S.sim.tr.results();
+    if (S.view !== 'code') canvas.renderParts(S.doc);
+    if (ts - lastPanel > 150) { lastPanel = ts; renderSimPanel($('#simPanel')); }
+    if (ts - lastInsp > 500 && S.sel.parts.size === 1 && !$('#inspector').contains(document.activeElement)) { lastInsp = ts; insp.render(); }
+  }
+  simRaf = requestAnimationFrame(simFrame);
+}
+function startSimLoop() { if (!simRaf) { lastFrame = 0; simRaf = requestAnimationFrame(simFrame); } }
+
+async function startSketch() {
+  S.sim.serial = []; S.sim.sketchError = null;
+  const ok = runner.start();
+  recompute();
+  return ok;
+}
+
 function toggleSim() {
   S.sim.on = !S.sim.on;
+  if (S.sim.on) { S.sim.tr = null; runner.mcu = runner.findBoard(); if (runner.mcu && S.sim.runSketch !== false) startSketch(); }
+  else runner.stop();
   recompute();
+  if (S.sim.on) startSimLoop();
   updateSimBtn();
   if (S.sim.on && S.view !== 'bb' && S.view !== 'sch') setView('bb');
   renderAll();
@@ -180,7 +223,14 @@ function renderAll() {
 }
 
 // ───────── bus wiring ─────────
-bus.on('doc', () => { renderAll(); renderToolbar(); });
+let lastCode = null;
+bus.on('doc', () => {
+  if (S.sim.on && S.doc.code?.text !== lastCode && runner.running) { startSketch(); }
+  lastCode = S.doc.code?.text;
+  renderAll(); renderToolbar();
+});
+bus.on('sim-sketch', (on) => { S.sim.runSketch = on; if (on) startSketch(); else { runner.stop(); recompute(); } renderAll(); });
+bus.on('project', () => { if (S.sim.on) { runner.stop(); S.sim.tr = null; if (runner.findBoard()) startSketch(); recompute(); } });
 bus.on('project', () => { insp.check = null; bin.render(); });
 bus.on('selection', () => { canvas.render(); insp.render(); });
 bus.on('fit', () => { if (S.view !== 'code') canvas.fit(); });

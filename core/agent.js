@@ -40,8 +40,7 @@ export function connectOps(doc, from, to, opts = {}) {
   else if (view === 'sch' && opts.straight !== true && a.part && b.part) {
     const routed = routeOne(doc, view, a, b);
     if (routed && routed.length === 1) { op.points = routed[0].points; return [op]; }
-    const pa = pinPos(doc, a.part, a.pin, view), pb = pinPos(doc, b.part, b.pin, view);
-    if (pa && pb && pa[0] !== pb[0] && pa[1] !== pb[1]) op.points = [{ x: pb[0], y: pa[1] }];
+    // no clean route: a straight line can't accidentally touch other wires' ends
   } else if (view === 'sch' && opts.straight !== true) {
     const pa = a.part ? pinPos(doc, a.part, a.pin, view) : [a.x, a.y];
     const pb = b.part ? pinPos(doc, b.part, b.pin, view) : [b.x, b.y];

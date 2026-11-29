@@ -39,7 +39,8 @@ const timer555 = makeDip({
   description: 'Classic timer IC for blinking, tones and pulses. Straddle it across the breadboard\'s middle gap.',
   keywords: '555 timer oscillator astable monostable ne555',
   descs: { TRIG: 'Starts a timing cycle when pulled below 1/3 VCC', THRES: 'Ends the cycle above 2/3 VCC', DISCH: 'Discharges the timing capacitor', OUT: 'Output', RESET: 'Tie to VCC when unused', CTRL: 'Usually 10nF to GND' },
-  sim: () => [{ t: 'R', n: 'Q', a: '8', b: '1', r: 15000 }],
+  sim: () => [{ t: 'T555', n: 'T', vcc: '8', gnd: '1', trig: '2', out: '3', reset: '4', ctrl: '5', thres: '6', dis: '7' }],
+  simState: (p, r) => ({ out: (r.v['3'] ?? 0) > 1 }),
 });
 
 const SR595 = { 1: 'QB', 2: 'QC', 3: 'QD', 4: 'QE', 5: 'QF', 6: 'QG', 7: 'QH', 8: 'GND', 9: "QH'", 10: 'SRCLR', 11: 'SRCLK', 12: 'RCLK', 13: 'OE', 14: 'SER', 15: 'QA', 16: 'VCC' };

@@ -1,14 +1,14 @@
 // Client state + sync with the Benchtop server (optimistic edits, live updates over SSE).
 import { applyOps } from '/core/model.js';
 import { computeNets, ratsnest } from '/core/netlist.js';
-import { simulate } from '/core/sim.js';
+import { simulate, Transient } from '/core/sim.js';
 import { uid, clone } from '/core/util.js';
 
 export const S = {
   id: null, rev: 0, doc: null,
   view: localStorage.getItem('bt.view') || 'bb',
   sel: { parts: new Set(), wires: new Set(), notes: new Set() },
-  sim: { on: false, result: null },
+  sim: { on: false, result: null, tr: null, runner: null, serial: [], sketchError: null },
   nc: null, rats: { bb: [], sch: [], pcb: [] },
   clientId: uid('c'),
   canUndo: false, canRedo: false,
@@ -36,7 +36,19 @@ export function recompute() {
   if (!S.doc) return;
   S.nc = computeNets(S.doc);
   for (const v of ['bb', 'sch', 'pcb']) S.rats[v] = ratsnest(S.doc, v, S.nc);
-  S.sim.result = S.sim.on ? simulate(S.doc, S.nc) : null;
+  if (!S.sim.on) { S.sim.result = null; S.sim.tr = null; return; }
+  const runner = S.sim.runner;
+  const io = (pid) => (runner?.running && runner.mcu?.id === pid ? runner.io : null);
+  const tr = new Transient(S.doc, S.nc, { prev: S.sim.tr || undefined, io });
+  if (tr.c.dynamic || runner?.running) {
+    if (!S.sim.tr) tr.step(0.001);
+    else tr.step(1e-4);
+    S.sim.tr = tr;
+    S.sim.result = tr.results();
+  } else {
+    S.sim.tr = tr;
+    S.sim.result = simulate(S.doc, S.nc, { io });
+  }
 }
 
 export function setDoc(doc, rev, { silent } = {}) {

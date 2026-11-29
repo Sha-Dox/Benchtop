@@ -92,6 +92,7 @@ export function viewConnectivity(doc, view, opts = {}) {
   // wire ends touching other wires (end-to-end, end-to-bendpoint, and T-junctions in schematic/pcb)
   for (const A of wireGeo) {
     for (const [end, pos] of [[A.w.a, A.pts[0]], [A.w.b, A.pts[A.pts.length - 1]]]) {
+      if (end.part) continue; // an end attached to a pin connects to that pin only
       for (const B of wireGeo) {
         if (B === A) continue;
         if (view === 'pcb' && (A.w.layer || 'top') !== (B.w.layer || 'top')) {
@@ -99,7 +100,7 @@ export function viewConnectivity(doc, view, opts = {}) {
           continue;
         }
         let touch = B.pts.some(q => dist(pos, q) <= TOL);
-        if (!touch && view !== 'bb' && !end.part) for (let i = 0; i < B.pts.length - 1; i++) if (distToSeg(pos, B.pts[i], B.pts[i + 1]) <= 1) { touch = true; break; }
+        if (!touch && view !== 'bb') for (let i = 0; i < B.pts.length - 1; i++) if (distToSeg(pos, B.pts[i], B.pts[i + 1]) <= 1) { touch = true; break; }
         if (touch) uf.union(A.wk, B.wk);
       }
     }
