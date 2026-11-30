@@ -127,6 +127,7 @@ function chooseType(fzp, inst) {
   if (/diode/.test(fam) && n === 2) return 'diode';
   if (/battery/.test(fam + title) && n === 2) return /9v/.test(title + JSON.stringify(fzp.props)) ? 'battery-9v' : 'battery-aa';
   if (/(push ?button|tactile)/.test(fam + title) && n === 4) return 'pushbutton';
+  if (/(push ?button|tactile|2leadbutton)/.test(fam + title) && n === 2) return 'pushbutton-2';
   if (/switch/.test(fam) && n === 3) return 'slide-switch';
   if (/switch/.test(fam) && n === 2) return 'toggle-switch';
   if (/mosfet|fet/.test(fam + title) && n === 3) return 'mosfet';

@@ -239,7 +239,7 @@ await test('imports Fritzing example sketches with breadboard layout and connect
   assert.ok(rs.bb.unrouted <= 2, 'bb unrouted ' + rs.bb.unrouted);
   assert.ok(/digitalWrite|void loop/.test(doc.code.text) || true);
   const r2 = importFritzing(fs.readFileSync(dir + '/Button.fzz'), 'Button.fzz');
-  assert.ok(Object.values(r2.doc.parts).some(p => p.type === 'pushbutton'));
+  assert.ok(Object.values(r2.doc.parts).some(p => p.type === 'pushbutton-2'));
 });
 
 console.log('MCP protocol');

@@ -159,4 +159,20 @@ const d1mini = {
   simState: mcuState(D1_IO, 3.3, ['A0']),
 };
 
-export default [lamp, fuse, coin, jack, tilt, reed, photoT, encoder, keypad, hc05, nrf, rfid, bme, sd, gps, custom, d1mini];
+const button2 = {
+  type: 'pushbutton-2', title: 'Pushbutton (2 legs)', category: 'Input', prefix: 'S',
+  description: 'Two-leg momentary button: connects its legs only while pressed.',
+  keywords: 'button push switch momentary tactile 2 pin',
+  props: [{ key: 'pressed', label: 'Pressed', kind: 'bool', default: false, sim: true, help: 'In simulation, click the button to press it' }],
+  pins: two, interactive: 'momentary',
+  bb(p) {
+    const pr = p.pressed === true || p.pressed === 'true';
+    const s = leg(0, -4, 0, 0, 2) + leg(30, -4, 30, 0, 2) + rect(2, -22, 26, 18, { fill: '#3b3f45', rx: 2 }) + circle(15, -13, pr ? 6 : 7, { fill: pr ? '#1a1a1a' : '#2a2a2a', stroke: '#000', w: 0.5 });
+    return { svg: s, pins: { '1': [0, 0], '2': [30, 0] }, box: [-2, -23, 34, 24] };
+  },
+  sch: () => D.schSwitch(),
+  pcb: () => D.footprint({ '1': { x: 0, y: 0, shape: 'rect' }, '2': { x: 30, y: 0 } }, '<rect x="2" y="-12" width="26" height="24"/>', [-5, -13, 40, 26]),
+  sim: p => [{ t: 'SW', n: 'S', a: '1', b: '2', closed: p.pressed === true || p.pressed === 'true' }],
+};
+
+export default [button2, lamp, fuse, coin, jack, tilt, reed, photoT, encoder, keypad, hc05, nrf, rfid, bme, sd, gps, custom, d1mini];
