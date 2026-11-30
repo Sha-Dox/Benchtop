@@ -9,7 +9,7 @@ const CLASSES = ['Servo', 'LiquidCrystal', 'LiquidCrystal_I2C'];
 export function translate(src) {
   let s = '\n' + src.replace(/\r/g, '');
   // strip comments (keep line structure)
-  s = s.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '');
+  s = s.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, m => m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m);
   s = s.replace(/^\s*#include[^\n]*/gm, '');
   s = s.replace(/^\s*#define\s+(\w+)\s+([^\n]+)/gm, 'const $1 = $2;');
   s = s.replace(/^\s*#\w+[^\n]*/gm, '');
@@ -25,9 +25,16 @@ export function translate(src) {
   });
   // prototypes
   s = s.replace(new RegExp(`(^|\\n)\\s*(?:${TYPES}|void)\\s+\\w+\\s*\\([^)]*\\)\\s*;`, 'g'), '$1');
-  // arrays
-  s = s.replace(new RegExp(`(?:const\\s+)?(?:${TYPES})\\s+(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*\\{([^}]*)\\}`, 'g'), 'let $1 = [$2]');
+  // numeric literal suffixes (1000L, 5UL, 1.5f)
+  s = s.replace(/\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?)(?:UL|ul|LL|ll|L|l|U|u|f|F)\b/g, '$1');
+  // char arrays initialised from strings
+  s = s.replace(new RegExp(`(?:const\\s+)?(?:${TYPES})\\s+(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*("(?:[^"\\\\]|\\\\.)*")`, 'g'), 'let $1 = $2');
+  // arrays with initialisers (also 2-D):  int a[2][3] = {{1,2,3},{4,5,6}};  →  let a = [[1,2,3],[4,5,6]];
+  s = convertArrayInits(s);
   s = s.replace(new RegExp(`(?:const\\s+)?(?:${TYPES})\\s+(\\w+)\\s*\\[([^\\]]+)\\]\\s*;`, 'g'), 'let $1 = new Array($2).fill(0);');
+  // other library objects / static calls we don't simulate → harmless stand-ins
+  s = s.replace(/\b(\w+)::(\w+)/g, "__stub('$1').$2");
+  s = s.replace(new RegExp(`(^|[;{}\\n])\\s*(?!(?:${TYPES}|return|else|const|let|new|delete|case|goto)\\b)([A-Z]\\w*)\\s+(\\w+)\\s*(?:=\\s*\\2\\s*\\([^)]*\\)|\\([^)]*\\))?\\s*;`, 'g'), (m, pre, cls, name) => CLASSES.includes(cls) ? m : `${pre}let ${name} = __stub('${cls}');`);
   // declarations
   s = s.replace(new RegExp(`\\bconst\\s+(?:${TYPES})\\s+`, 'g'), 'const ');
   s = s.replace(new RegExp(`(^|[;{}(\\s])(?:${TYPES})\\s*[*&]?\\s+(?=[A-Za-z_])`, 'g'), '$1let ');
@@ -42,6 +49,19 @@ export function translate(src) {
   s = s.replace(/\b(for|while)\s*(\((?:[^()]|\([^()]*\))*\))\s*\{/g, '$1 $2 { await __y();');
   s = s.replace(/\bdo\s*\{/g, 'do { await __y();');
   return { js: s, functions: fnNames };
+}
+
+function convertArrayInits(s) {
+  const re = new RegExp(`(?:const\\s+)?(?:${TYPES})\\s+(\\w+)\\s*((?:\\[[^\\]]*\\])+)\\s*=\\s*\\{`, 'g');
+  let out = '', last = 0, m;
+  while ((m = re.exec(s))) {
+    let i = m.index + m[0].length, depth = 1;
+    for (; i < s.length && depth; i++) { if (s[i] === '{') depth++; else if (s[i] === '}') depth--; }
+    const body = s.slice(m.index + m[0].length - 1, i).replace(/\{/g, '[').replace(/\}/g, ']');
+    out += s.slice(last, m.index) + `let ${m[1]} = ${body}`;
+    last = i; re.lastIndex = i;
+  }
+  return out + s.slice(last);
 }
 
 // "(await f(a, b)" → "(await f(a, b))"
@@ -110,6 +130,7 @@ export class SketchRunner {
     const pin = (n) => { const p = self.pinId(n); if (!p) throw new Error(`Pin ${n} doesn't exist on ${self.mcu.label}`); return p; };
     const volts = (p) => self.S.sim.result?.pinV?.[mcuId + ':' + p] ?? 0;
     let yields = 0;
+    const stubbed = new Set();
     const alive = () => { if (gen !== self.gen) throw new Error('__stopped'); };
     const sleep = (sec) => new Promise((resolve, reject) => { alive(); self.waiters.push({ until: self.now() + sec, resolve, reject }); });
     const servos = () => Object.values(self.S.doc.parts).filter(p => p.type === 'servo');
@@ -144,6 +165,7 @@ export class SketchRunner {
       Servo: class { attach(n) { this.p = pin(n); } detach() {} write(a) { const k = mcuId + ':' + this.p; const net = netOf(k); for (const sv of servos()) if (net && netOf(sv.id + ':SIG') === net) self.onPartProps(sv.id, { angle: Math.max(0, Math.min(180, a)) }); } writeMicroseconds(us) { this.write((us - 1000) / 1000 * 180); } read() { return 90; } attached() { return !!this.p; } },
       LiquidCrystal: makeLCD(self, 'lcd-16x2'),
       LiquidCrystal_I2C: makeLCD(self, 'lcd-i2c'),
+      __stub: (name) => { if (!stubbed.has(name)) { stubbed.add(name); self.onSerial(`[Benchtop] ${name} isn't simulated — its calls are ignored.`, true); } const f = () => proxy; const proxy = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : proxy, apply: () => 0 }); return proxy; },
       __y: async () => { alive(); if (++yields % 500 === 0) await new Promise(r => setTimeout(r, 0)); alive(); },
     };
     let fn;
