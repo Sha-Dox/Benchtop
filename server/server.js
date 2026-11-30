@@ -20,6 +20,7 @@ import { autoroute, arrangeSchematic, rerouteWires } from '../core/autoroute.js'
 import { placeOnBreadboardOps, connectOps, bendLegOps } from '../core/agent.js';
 import { TEMPLATES, buildTemplate } from '../core/templates.js';
 import { gerberZip } from '../core/gerber.js';
+import { importFritzing } from '../core/fritzing.js';
 import { slug, VIEWS, clone } from '../core/util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -179,7 +180,7 @@ setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20000).un
 // ───────────────────────── helpers ─────────────────────────
 function httpError(status, msg) { const e = new Error(msg); e.status = status; return e; }
 
-async function readBody(req, limit = 20e6) {
+async function readBody(req, limit = 60e6) {
   const chunks = [];
   let n = 0;
   for await (const c of req) { n += c.length; if (n > limit) throw httpError(413, 'Body too large'); chunks.push(c); }
@@ -313,6 +314,17 @@ async function api(req, res, url) {
 
   if (parts[0] === 'current') return send(res, 200, { id: state.current });
   if (parts[0] === 'focus' && M === 'POST') { const p = getProject(body.id); focus(p.id, meta.source); return send(res, 200, { id: p.id }); }
+
+  if (parts[0] === 'import-fritzing' && M === 'POST') {
+    let buf, name = body.name || 'sketch.fzz';
+    if (body.path) { const f = path.resolve(String(body.path).replace(/^~/, os.homedir())); buf = fs.readFileSync(f); name = path.basename(f); }
+    else if (body.data) buf = Buffer.from(String(body.data), 'base64');
+    else throw httpError(400, 'Send {path} or {data (base64), name}');
+    const { doc, report } = importFritzing(buf, name);
+    const p = createProject(body.projectName || doc.name, null, doc);
+    if (body.focus !== false) focus(p.id, meta.source);
+    return send(res, 200, { id: p.id, name: p.doc.name, report });
+  }
 
   if (parts[0] === 'import' && M === 'POST') {
     const doc = body.doc || body;

@@ -14,6 +14,7 @@ for (let i = 0; i < argv.length; i++) {
   else args.push(a);
 }
 const P = proj(flags.project || flags.p);
+const require_abs = f => path.resolve(String(f || ''));
 const out = o => console.log(typeof o === 'string' ? o : JSON.stringify(o, null, 2));
 const parseProps = (list) => Object.fromEntries(list.filter(x => x.includes('=')).map(x => { const i = x.indexOf('='); let v = x.slice(i + 1); try { v = JSON.parse(v); } catch { /* string */ } return [x.slice(0, i), v]; }));
 
@@ -24,6 +25,7 @@ const HELP = `benchtop — control the Benchtop circuit editor
   benchtop list                        list projects
   benchtop new "Name" [--template blink|button|dimmer|motor|empty]
   benchtop use <project>               open a project in the app
+  benchtop import <file.fzz>           import a Fritzing sketch
   benchtop describe                    parts, nets, routing, breadboard holes
   benchtop parts [query]               search the part library
   benchtop info <type>                 pins and properties of a part type
@@ -53,6 +55,7 @@ async function main() {
     case 'open': await ensureServer(); spawn('open', [BASE.replace('127.0.0.1', 'localhost')], { stdio: 'ignore', detached: true }).unref(); return;
     case 'list': out(await get('projects')); return;
     case 'new': out(await post('projects', { name: args[0] || 'Untitled circuit', template: flags.template })); return;
+    case 'import': out(await post('import-fritzing', { path: require_abs(args[0]) })); return;
     case 'use': out(await post('focus', { id: args[0] })); return;
     case 'describe': out(await get(`projects/${P}/describe${flags.positions === 'false' ? '?positions=0' : ''}`)); return;
     case 'parts': out((await get(`library?q=${encodeURIComponent(args.join(' '))}`)).map(d => `${d.type.padEnd(20)} ${d.title}  [${d.category}]`).join('\n')); return;

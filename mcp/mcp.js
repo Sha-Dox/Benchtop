@@ -28,6 +28,7 @@ const viewEnum = (d) => ({ type: 'string', enum: ['bb', 'sch', 'pcb'], descripti
 const TOOLS = [
   { name: 'list_projects', description: 'List Benchtop projects (id, name, part count) and which one is open in the app.', inputSchema: S({}) },
   { name: 'create_project', description: 'Create a new project and open it in the app. Optional starter template: blink, button, dimmer, motor, empty.', inputSchema: S({ name: str('Project name'), template: { type: 'string', enum: ['blink', 'button', 'dimmer', 'motor', 'empty'] } }, ['name']) },
+  { name: 'import_fritzing', description: 'Import a Fritzing sketch (.fzz or .fz) as a new project: parts, breadboard layout, wires, connections, schematic and Arduino code. Unknown Fritzing parts become custom parts. Returns a report of what was mapped.', inputSchema: S({ path: str('Path to the .fzz file') }, ['path']) },
   { name: 'open_project', description: 'Open an existing project in the app (by id or name).', inputSchema: S({ project: str('Project id or name') }, ['project']) },
   { name: 'get_project', description: 'Describe the project: parts (label, type, value, non-default props, positions), nets (what is connected to what), wires, routing status per view and which breadboard hole each pin is plugged into.', inputSchema: S({ ...projectArg, positions: { type: 'boolean', description: 'Include x/y placements (default true)' } }) },
   { name: 'search_parts', description: 'Search the part library by keyword (e.g. "led", "temperature sensor", "arduino"). Returns part types, titles, props and pins.', inputSchema: S({ query: str('Search words; empty lists everything'), pins: { type: 'boolean', description: 'Include pin lists (default false)' } }) },
@@ -69,6 +70,7 @@ async function routingSummary(project) {
 const handlers = {
   async list_projects() { return j(await get('projects')); },
   async create_project(a) { const r = await post('projects', { name: a.name, template: a.template }); return j({ ...r, note: 'Opened in the app.' }); },
+  async import_fritzing(a) { return j(await post('import-fritzing', { path: a.path })); },
   async open_project(a) { const r = await post('focus', { id: a.project }); return j({ opened: r.id }); },
   async get_project(a) { return j(await get(`projects/${proj(a.project)}/describe${a.positions === false ? '?positions=0' : ''}`)); },
   async search_parts(a) { return j(await get(`library?q=${encodeURIComponent(a.query || '')}${a.pins ? '&pins=1' : ''}`)); },

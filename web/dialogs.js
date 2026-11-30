@@ -70,7 +70,7 @@ export async function openProjects() {
     <h3>Start something new</h3>
     <div class="cards">${templates.map(t => `<button class="card" data-template="${t.id}"><span class="t">${esc(t.title)}</span><span class="d">${esc(t.description)}</span></button>`).join('')}
       <button class="card" data-blank><span class="t">Blank project</span><span class="d">Nothing on the canvas at all.</span></button>
-      <label class="card" style="cursor:pointer"><span class="t">Import…</span><span class="d">Open a .benchtop.json file</span><input type="file" accept=".json,application/json" data-import hidden></label>
+      <label class="card" style="cursor:pointer"><span class="t">Import…</span><span class="d">Open a Fritzing sketch (.fzz) or a .benchtop.json file</span><input type="file" accept=".fzz,.fz,.json,application/json" data-import hidden></label>
     </div>
     <h3>Your projects</h3>
     <div class="cards">${list.projects.map(p => `<div class="card ${p.id === S.id ? 'current' : ''}" data-open="${esc(p.id)}" role="button"><span class="t">${esc(p.name)}</span><span class="m">${p.parts} parts · ${p.wires} wires · ${ago(p.modified)}</span><button class="del" data-del="${esc(p.id)}" title="Delete project">${ICON.trash}</button></div>`).join('') || '<p style="color:var(--text-3)">No projects yet.</p>'}</div>`;
@@ -95,6 +95,16 @@ export async function openProjects() {
     const f = e.target.files[0];
     if (!f) return;
     try {
+      if (/\.fzz?$/i.test(f.name)) {
+        toast('Importing Fritzing sketch…');
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const r = await api('import-fritzing', { body: { data: btoa(bin), name: f.name } });
+        close(); await load(r.id);
+        const rep = r.report;
+        toast(`Imported “${r.name}”: ${rep.parts} parts${rep.breadboard.placed ? `, ${rep.breadboard.placed} on the breadboard` : ''}${rep.customParts.length ? `, ${rep.customParts.length} made into custom parts` : ''}`);
+        return;
+      }
       const doc = JSON.parse(await f.text());
       const r = await api('import', { body: { doc } });
       close(); await load(r.id); toast(`Imported “${r.name}”`);

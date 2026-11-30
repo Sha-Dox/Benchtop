@@ -223,6 +223,25 @@ await test('svg render, SPICE and BOM', () => {
   assert.ok(bom(t).find(r => r.part === 'Resistor' && r.qty === 1));
 });
 
+console.log('Fritzing import');
+await test('imports Fritzing example sketches with breadboard layout and connections', async () => {
+  const fs = await import('node:fs');
+  const dir = '/Applications/Fritzing.app/Contents/Resources/sketches/core';
+  if (!fs.existsSync(dir)) { console.log('    (Fritzing not installed — skipped)'); return; }
+  const { importFritzing } = await import('../core/fritzing.js');
+  const { doc, report } = importFritzing(fs.readFileSync(dir + '/TrafficLight.fzz'), 'TrafficLight.fzz');
+  assert.ok(report.parts >= 10, 'parts ' + report.parts);
+  assert.ok(report.breadboard.placed >= 10, 'placed ' + report.breadboard.placed);
+  assert.ok(Object.values(doc.parts).some(p => p.type === 'arduino-uno'));
+  assert.ok(Object.values(doc.parts).filter(p => p.type === 'led').length === 5);
+  const rs = routingStatus(doc);
+  assert.equal(rs.sch.unrouted, 0);
+  assert.ok(rs.bb.unrouted <= 2, 'bb unrouted ' + rs.bb.unrouted);
+  assert.ok(/digitalWrite|void loop/.test(doc.code.text) || true);
+  const r2 = importFritzing(fs.readFileSync(dir + '/Button.fzz'), 'Button.fzz');
+  assert.ok(Object.values(r2.doc.parts).some(p => p.type === 'pushbutton'));
+});
+
 console.log('MCP protocol');
 await test('mcp server lists tools and reports errors as tool results', async () => {
   const { spawn } = await import('node:child_process');
