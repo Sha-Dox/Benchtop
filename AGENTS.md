@@ -70,7 +70,14 @@ INPUT, INPUT_PULLUP), press buttons with `{"pressed":true}`, turn pots with `{"p
 Results include net voltages, LED brightness/current, meter readings and plain-English warnings
 (burnt LED, short circuit, pin overload…).
 
-Code: `set_code(code, fqbn="arduino:avr:uno")`, `compile_code()`.
+Code: `set_code(code, fqbn="arduino:avr:uno")`, `compile_code()`. When the user presses Simulate in the app, the sketch
+runs inside the simulator (time-based: capacitors, 555 timers and an `oscilloscope` part work too).
+
+Other tools:
+- `bend_leg(part, pin, to)` — stretch a resistor/LED/capacitor/diode/transistor leg into another hole.
+- `create_part_type(title, package, pins[…])` — parts editor: make a part that isn't in the library
+  (package module | dip | two-lead | header). Then `add_part(type)` with the returned `custom-…` type.
+- `import_fritzing(path)` — open a Fritzing `.fzz` as a new project (parts, breadboard, wires, schematic, code).
 
 ## Tips
 - Read `get_project()` before editing an existing circuit; keep existing labels.

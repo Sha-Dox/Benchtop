@@ -140,7 +140,9 @@ export function openHelp() {
         <li><b>Connections are shared</b>: a wire drawn in one view shows up as a dashed “ratsnest” line in the other views until you wire it there too (or press Autoroute).</li>
         <li><b>Simulate</b> lights LEDs, spins motors and shows readings. Click buttons/switches while it runs. Hover any pin to see its voltage.</li>
         <li><b>Check</b> looks for mistakes: missing resistors, shorts, unconnected pins, PCB clearance problems.</li>
-        <li><b>Code</b> tab: write the Arduino sketch and upload it to a real board.</li>
+        <li><b>Code</b> tab: write the Arduino sketch and upload it to a real board — it also runs inside the simulator (Serial output shows in the simulation panel).</li>
+        <li><b>Bendable legs</b>: drag the end of a resistor/LED leg to stretch it into another hole; double-click to straighten.</li>
+        <li><b>+ New part</b> (above the parts list) makes your own reusable part. <b>Import…</b> in the Projects dialog opens Fritzing <code>.fzz</code> files.</li>
       </ul>
       <h3 style="margin-top:18px">Use with Claude Code &amp; other agents</h3>
       <p style="font-size:12.5px;color:var(--text-2)">Benchtop has an MCP server so AI agents can build and edit circuits — you watch the changes appear live here.</p>
