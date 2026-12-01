@@ -15,7 +15,7 @@ self-test (`/?selftest`), a live headless Claude Code agent session, or by hand 
 | Design rules check | ✓ | tests |
 | Ground / copper fill | ✓ (fill net selectable) | tests, by hand |
 | Gerber + Excellon export | ✓ | tests |
-| Export PNG / SVG / PDF (print) / BOM / netlist / SPICE | ✓ | self-test |
+| Export PNG / SVG / PDF (print) / BOM / netlist / SPICE | ✓ | self-test (19/19) |
 | Parts bin with search and categories | ✓ 89 built-in parts | by hand |
 | Fritzing parts library (core/contrib/user, ~2,100 parts) with original artwork | ✓ search in parts bin, `search_fritzing_parts` | by hand, agent |
 | Parts editor (make new parts) | ✓ module / DIP / two-lead / header, picture, pins | self-test |
@@ -23,11 +23,12 @@ self-test (`/?selftest`), a live headless Claude Code agent session, or by hand 
 | Open Fritzing sketches (.fzz/.fz) | ✓ parts, breadboard layout, wires, schematic, PCB, code | tests (12 examples, all fully connected) |
 | Code view: edit, compile, upload (arduino-cli) | ✓ | by hand (compiled Blink) |
 | Simulator: DC + transient (LEDs, motors, meters, oscilloscope) | ✓ (+ runs the Arduino sketch) | self-test, tests |
-| Notes, part labels, rotate/flip, align, copy/paste, undo/redo | ✓ | self-test |
+| Notes, part labels, rotate/flip, align, copy/paste, undo/redo | ✓ | self-test (19/19) |
 | Examples / starter projects | ✓ 6 templates + every Fritzing example via import | tests |
 | Agent / scripting API | ✓ MCP (32 tools) + CLI + HTTP — not in Fritzing | live agent run |
 
-Known differences: about 126 of 1,591 core Fritzing parts have pins that are genuinely off the 0.1″ grid in their own
-artwork (e.g. 0.156″ connectors), so they won't drop into breadboard holes — same as in Fritzing. About 40 Fritzing
-"parts" are board outlines or breadboards with no component artwork; they can be added where they have any view.
-Fritzing's online Fab ordering service is not reproduced (export Gerbers instead).
+Library scan (core parts): 1,763 load with Fritzing's own artwork (1,381 in all three views, the rest in the views
+Fritzing gives them). 30 don't load — all breadboards, shield board outlines or mechanical items (stand-offs,
+heatsink, magnet, trackball outlines); Benchtop has its own breadboards and PCB outline. 126 components have pins at
+a pitch other than 0.1″ in Fritzing's own artwork (e.g. 0.156″ connectors), so they don't sit in breadboard holes —
+in Fritzing either. Fritzing's online Fab ordering service is not reproduced (export Gerbers instead).

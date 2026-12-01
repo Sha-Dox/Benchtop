@@ -41,6 +41,15 @@ export async function runSelfTest() {
   for (const v of ['sch', 'pcb', 'bb']) await check(`autoroute ${v}`, async () => { B.setView(v); await wait(150); B.doAutoroute(); await wait(500); return S.rats[v].length === 0 ? true : `${S.rats[v].length} left`; });
   await check('check finds no errors', () => { B.runCheck(); return !document.querySelector('#inspector .issue.error'); });
   await check('notes + copy/paste', async () => { const n = Object.keys(S.doc.parts).length; S.sel.parts.clear(); S.sel.parts.add(part('R1').id); B.commands.copy(); B.commands.paste(); await wait(400); return Object.keys(S.doc.parts).length === n + 1; });
+  await check('align parts (left edges)', async () => {
+    B.setView('sch'); await wait(150);
+    const ids = ['R1', 'LED1'].map(l => part(l).id); S.sel.parts.clear(); ids.forEach(id => S.sel.parts.add(id));
+    B.commands.align('left'); await wait(300);
+    const { partBox } = await import('/core/model.js');
+    const xs = ids.map(id => Math.round(partBox(S.doc.parts[id], 'sch')[0]));
+    return xs[0] === xs[1] ? `both at x=${xs[0]}` : false;
+  });
+  await check('print / PDF page builds', async () => { const { printableHTML } = await import('./dialogs.js'); const h = await printableHTML('sch'); return /<svg[\s\S]*<\/svg>/.test(h) && h.includes('@page'); });
   await check('exports download', async () => { for (const f of ['bb.svg', 'sch.svg', 'pcb.svg', 'gerber.zip', 'bom.csv', 'netlist.json', 'spice.cir', 'sketch.ino']) { const x = await fetch(`/api/projects/${S.id}/export/${f}`); if (!x.ok) throw new Error(f + ' ' + x.status); } return true; });
   await check('parts editor makes a part', async () => { const x = await api('custom-parts', { body: { spec: { title: 'Selftest module', pins: 'VCC, GND, OUT' }, project: S.id } }); await wait(300); bus.emit('add-part', x.type); await wait(400); return Object.values(S.doc.parts).some(p => p.type === x.type); });
   await check('Fritzing library search', async () => { const x = await (await fetch('/api/fritzing-parts?q=led')).json(); return x.available === false ? 'Fritzing not installed (skipped)' : x.parts.length > 0; });
