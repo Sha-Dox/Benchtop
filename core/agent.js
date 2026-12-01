@@ -2,7 +2,7 @@
 import { getDef, geom, pinsOf } from './library.js';
 import { applyOps, findPart, matchPin, pinPos, placement, resolvePin, newDoc, localPins, toLocal } from './model.js';
 import { xform, snap } from './util.js';
-import { routeOne } from './autoroute.js';
+import { routeOne, orthogonalize } from './autoroute.js';
 
 function findBreadboard(doc, ref) {
   if (ref) { const p = findPart(doc, ref); if (!p) throw new Error(`No breadboard "${ref}"`); return p; }
@@ -41,7 +41,7 @@ export function connectOps(doc, from, to, opts = {}) {
   else if ((view === 'sch' || (view === 'bb' && opts.route !== false)) && opts.straight !== true && a.part && b.part) {
     const routed = routeOne(doc, view, a, b);
     if (routed && routed.length === 1) { op.points = routed[0].points; return [op]; }
-    // no clean route: a straight line can't accidentally touch other wires' ends
+    else { const pa = pinPos(doc, a.part, a.pin, view), pb = pinPos(doc, b.part, b.pin, view); if (pa && pb) op.points = orthogonalize([pa, pb]).slice(1, -1).map(p => ({ x: p[0], y: p[1] })); }
   } else if (view === 'sch' && opts.straight !== true) {
     const pa = a.part ? pinPos(doc, a.part, a.pin, view) : [a.x, a.y];
     const pb = b.part ? pinPos(doc, b.part, b.pin, view) : [b.x, b.y];

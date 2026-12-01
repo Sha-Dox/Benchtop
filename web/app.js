@@ -145,7 +145,7 @@ function renderToolbar() {
   }
   if (v === 'sch') h += `<button data-tb="arrange" title="Lay the symbols out tidily">${ICON.arrange} Arrange</button>`;
   h += `<button data-tb="autoroute" title="Draw all dashed connections automatically">${ICON.route} Autoroute</button>`;
-  if (v === 'sch') h += `<button data-tb="tidy" title="Re-draw every wire neatly around the symbols">${ICON.grid} Tidy wires</button>`;
+  if (v !== 'pcb') h += `<button data-tb="tidy" title="Re-draw every wire neatly around the symbols">${ICON.grid} Tidy wires</button>`;
   if (v === 'bb') h += `<button data-tb="neat" class="${localStorage.getItem('bt.neat') !== '0' ? 'on' : ''}" title="Route new wires neatly around parts">${ICON.route} Neat cables</button>`;
   if (v === 'bb') h += `<button data-tb="breadboard" title="Add a breadboard">${ICON.bb} Breadboard</button>`;
   h += `<button data-tb="note" title="Add a note (N)">${ICON.note} Note</button><button data-tb="fit" title="Fit (F)">${ICON.fit}</button>`;

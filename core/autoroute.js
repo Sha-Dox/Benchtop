@@ -181,7 +181,7 @@ export function autoroute(doc, view, opts = {}) {
     }
     if (goal < 0 && opts.debug) opts.debug({ owner, dirm, cols, rows, cellOf, own, sc, sr, tc, tr, N });
     if (goal < 0) {
-      if (view === 'bb' && !opts.onFail && !opts.lines) { const [pa, na] = splitKey(line.a), [pb, nb] = splitKey(line.b); ops.push({ op: 'addWire', view, a: { part: pa, pin: na }, b: { part: pb, pin: nb }, color: cableColor(line.net) }); routed++; continue; }
+      if (view === 'bb' && !opts.onFail && !opts.lines) { const [pa, na] = splitKey(line.a), [pb, nb] = splitKey(line.b); ops.push({ op: 'addWire', view, a: { part: pa, pin: na }, b: { part: pb, pin: nb }, color: cableColor(line.net), points: orthogonalize([line.pa, line.pb]).slice(1, -1).map(p => ({ x: r2(p[0]), y: r2(p[1]) })) }); routed++; continue; }
       failed.push(`${label(doc, line.a)} → ${label(doc, line.b)}`); if (opts.onFail) opts.onFail(line, ops); continue;
     }
     // reconstruct
@@ -212,7 +212,12 @@ export function autoroute(doc, view, opts = {}) {
       // drop first/last points that coincide with pin ends
       const pointsOnly = pts.slice(ri === 0 ? 0 : 1, last ? pts.length : pts.length - 1)
         .filter((p, k, arr) => !(k === 0 && ri === 0 && Math.hypot(p[0] - line.pa[0], p[1] - line.pa[1]) < 0.5) && !(k === arr.length - 1 && last && Math.hypot(p[0] - line.pb[0], p[1] - line.pb[1]) < 0.5));
-      const op = { op: 'addWire', view, a: startEnd, b: endRef, points: pointsOnly.map(p => ({ x: r2(p[0]), y: r2(p[1]) })) };
+      let inner = pointsOnly;
+      if (view !== 'pcb') {
+        const pa0 = ri === 0 ? line.pa : pts[0], pb0 = last ? line.pb : pts[pts.length - 1];
+        inner = orthogonalize([pa0, ...pointsOnly, pb0]).slice(1, -1);
+      }
+      const op = { op: 'addWire', view, a: startEnd, b: endRef, points: inner.map(p => ({ x: r2(p[0]), y: r2(p[1]) })) };
       if (line.wire) { op.color = line.wire.color; if (line.wire.width && view !== 'pcb') op.width = line.wire.width; }
       else if (view === 'bb') op.color = cableColor(line.net);
       if (view === 'pcb') { op.layer = run[0][2] === 1 ? 'bottom' : 'top'; op.width = opts.width || 2.4; }
@@ -229,6 +234,22 @@ export function autoroute(doc, view, opts = {}) {
 }
 
 function cableColor(net) { return /GND/i.test(net || '') ? '#262626' : /^(5V|3V3|VCC|VIN|9V|12V|\+)/i.test(net || '') ? '#d9363e' : '#2d63c8'; }
+
+// Make a polyline strictly horizontal/vertical: every diagonal hop gets an elbow that continues the previous direction.
+export function orthogonalize(pts) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const p = out[out.length - 1], q = pts[i];
+    if (Math.abs(p[0] - q[0]) > 0.01 && Math.abs(p[1] - q[1]) > 0.01) {
+      const prev = out[out.length - 2];
+      const wasVertical = prev && Math.abs(prev[0] - p[0]) < 0.01;
+      const nextVertical = pts[i + 1] && Math.abs(pts[i + 1][0] - q[0]) < 0.01;
+      out.push(wasVertical || (!prev && nextVertical) ? [q[0], p[1]] : [p[0], q[1]]);
+    }
+    out.push(q);
+  }
+  return simplify(out);
+}
 
 function simplify(pts) {
   if (pts.length < 3) return pts;
@@ -305,7 +326,7 @@ export function rerouteWires(doc, view) {
   const ops = wires.map(w => ({ op: 'removeWire', id: w.id }));
   const r = autoroute(doc, view, {
     lines, exclude: wires.map(w => w.id),
-    onFail(line, out) { const w = byKey.get(line.a + '|' + line.b); out.push({ op: 'addWire', view, a: w.a, b: w.b, points: [], color: w.color, layer: w.layer, width: w.width }); },
+    onFail(line, out) { const w = byKey.get(line.a + '|' + line.b); out.push({ op: 'addWire', view, a: w.a, b: w.b, points: view === 'pcb' ? [] : orthogonalize([line.pa, line.pb]).slice(1, -1).map(p => ({ x: r2(p[0]), y: r2(p[1]) })), color: w.color, layer: w.layer, width: w.width }); },
   });
   return { ops: [...ops, ...r.ops], routed: r.routed, failed: r.failed };
 }
