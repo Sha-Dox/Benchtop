@@ -227,7 +227,7 @@ export function fritzingSpecFromFzp(xml, opts = {}) {
   return {
     kind: 'fritzing', type: 'fz-' + slug(mod.attrs.moduleId).slice(0, 50), moduleId: mod.attrs.moduleId,
     title: title.slice(0, 60), label: (props.chip || props['part number'] || props.family || title).slice(0, 16),
-    description: (k(mod, 'description')?.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || `From the Fritzing parts library (${props.family || 'part'}).`,
+    description: (k(mod, 'description')?.text || '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/[^{}]*\{[^}]*\}/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || `From the Fritzing parts library (${props.family || 'part'}).`,
     family: props.family || '', prefix: /resistor/i.test(props.family) ? 'R' : /capacitor/i.test(props.family) ? 'C' : /led/i.test(props.family) ? 'LED' : 'U',
     pins: connectors.map(c => ({ id: c.id, name: c.name.slice(0, 24), desc: c.desc.slice(0, 120) })),
     buses, views,

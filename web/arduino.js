@@ -32,6 +32,8 @@ export function translate(src) {
   // arrays with initialisers (also 2-D):  int a[2][3] = {{1,2,3},{4,5,6}};  →  let a = [[1,2,3],[4,5,6]];
   s = convertArrayInits(s);
   s = s.replace(new RegExp(`(?:const\\s+)?(?:${TYPES})\\s+(\\w+)\\s*\\[([^\\]]+)\\]\\s*;`, 'g'), 'let $1 = new Array($2).fill(0);');
+  // sprintf(buf, fmt, …) → buf = __sprintf(fmt, …)
+  s = s.replace(/\bsprintf\s*\(\s*(\w+)\s*,/g, '$1 = __sprintf(');
   // other library objects / static calls we don't simulate → harmless stand-ins
   s = s.replace(/\b(\w+)::(\w+)/g, "__stub('$1').$2");
   s = s.replace(new RegExp(`(^|[;{}\\n])\\s*(?!(?:${TYPES}|return|else|const|let|new|delete|case|goto)\\b)([A-Z]\\w*)\\s+(\\w+)\\s*(?:=\\s*\\2\\s*\\([^)]*\\)|\\([^)]*\\))?\\s*;`, 'g'), (m, pre, cls, name) => CLASSES.includes(cls) ? m : `${pre}let ${name} = __stub('${cls}');`);
@@ -165,6 +167,8 @@ export class SketchRunner {
       Servo: class { attach(n) { this.p = pin(n); } detach() {} write(a) { const k = mcuId + ':' + this.p; const net = netOf(k); for (const sv of servos()) if (net && netOf(sv.id + ':SIG') === net) self.onPartProps(sv.id, { angle: Math.max(0, Math.min(180, a)) }); } writeMicroseconds(us) { this.write((us - 1000) / 1000 * 180); } read() { return 90; } attached() { return !!this.p; } },
       LiquidCrystal: makeLCD(self, 'lcd-16x2'),
       LiquidCrystal_I2C: makeLCD(self, 'lcd-i2c'),
+      __sprintf: (f, ...a) => String(f).replace(/%[-0-9.]*[dsifcxu]/g, m => { const v = a.shift(); return m.endsWith('x') ? Number(v).toString(16) : m.endsWith('f') ? Number(v).toFixed(2) : String(v); }),
+      strlen: (x) => String(x ?? '').length, strcpy: (a, b) => b, atoi: (x) => parseInt(x) || 0,
       __stub: (name) => { if (!stubbed.has(name)) { stubbed.add(name); self.onSerial(`[Benchtop] ${name} isn't simulated — its calls are ignored.`, true); } const f = () => proxy; const proxy = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : proxy, apply: () => 0 }); return proxy; },
       __y: async () => { alive(); if (++yields % 500 === 0) await new Promise(r => setTimeout(r, 0)); alive(); },
     };
