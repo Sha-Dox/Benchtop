@@ -58,6 +58,16 @@ export class PartsBin {
       html += '</div></details>';
     }
     if (!q && !byCat.get('My Parts')?.length) html = `<details class="cat" open><summary>My Parts <span class="n">0</span></summary><div style="font-size:11.5px;color:var(--text-3);padding:2px 4px 8px">Make your own part with <b>+ New part</b> — any module, chip or connector.</div></details>` + html;
+    if (q.length > 1) {
+      clearTimeout(this.fzT);
+      this.fzT = setTimeout(async () => {
+        try {
+          const r = await (await fetch('/api/fritzing-parts?limit=30&q=' + encodeURIComponent(q))).json();
+          if (!r.parts?.length || this.search.value.trim() !== q) return;
+          this.root.insertAdjacentHTML('beforeend', `<details class="cat" open><summary>From Fritzing library <span class="n">${r.parts.length}</span></summary><div class="tiles">${r.parts.map(p => `<div class="tile" data-type="fzlib:${esc(p.moduleId)}" title="${esc(p.title + ' — ' + p.family)}"><div class="thumb"><img src="/api/fritzing-parts/thumb?id=${encodeURIComponent(p.moduleId)}" style="max-width:54px;max-height:44px" loading="lazy"></div><div class="name">${esc(p.title)}</div></div>`).join('')}</div></details>`);
+        } catch { /* no Fritzing */ }
+      }, 250);
+    }
     this.root.innerHTML = html || `<p style="color:var(--text-3);padding:12px">No parts match “${esc(q)}”. Try the Generic IC or Pin Header for anything missing.</p>`;
   }
 }

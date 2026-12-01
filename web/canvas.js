@@ -272,6 +272,7 @@ export class Canvas {
     svg.addEventListener('dragover', e => {
       if (!this.dragType) return;
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      if (this.dragType.startsWith('fzlib:')) return;
       const at = this.dropPlacement(this.dragType, e.clientX, e.clientY);
       if (at) this.showGhost(this.dragType, at);
     });
@@ -281,8 +282,7 @@ export class Canvas {
       const type = this.dragType || e.dataTransfer.getData('text/benchtop-part');
       this.ghost = null; this.renderOverlay(); this.clearHighlight();
       if (!type) return;
-      const at = this.dropPlacement(type, e.clientX, e.clientY);
-      bus.emit('add-part', type, at);
+      bus.emit('add-part', type, type.startsWith('fzlib:') ? undefined : this.dropPlacement(type, e.clientX, e.clientY));
     });
     window.addEventListener('keydown', e => { if (e.code === 'Space' && !isTyping(e)) { this.space = true; svg.style.cursor = 'grab'; } });
     window.addEventListener('keyup', e => { if (e.code === 'Space') { this.space = false; svg.style.cursor = ''; } });

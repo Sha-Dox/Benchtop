@@ -7,7 +7,7 @@ import { CodeView } from './code.js';
 import { menu, closeMenus, toast, agentToastMsg, openProjects, exportMenu, openHelp, modalOpen, closeModal } from './dialogs.js';
 import { ICON } from './icons.js';
 import { SketchRunner } from './arduino.js';
-import { getDef, geom, defaultProps } from '/core/library.js';
+import { getDef, geom, defaultProps, registerCustom } from '/core/library.js';
 import { partInView, placement, partBox, wirePoints, WIRE_COLORS } from '/core/model.js';
 import { checkCircuit, breadboardShorts } from '/core/check.js';
 import { autoroute, arrangeSchematic, rerouteWires } from '/core/autoroute.js';
@@ -273,7 +273,13 @@ bus.on('agent-edit', (d, before) => {
   }
 });
 
-bus.on('add-part', (type, at) => {
+bus.on('add-part', async (type, at) => {
+  if (type.startsWith('fzlib:')) {
+    try {
+      const r = await api('fritzing-parts/define', { body: { moduleId: type.slice(6), project: S.id, withSpec: true } });
+      registerCustom(r.spec); type = r.type; at = undefined;
+    } catch (e) { return toast(e.message, 'err'); }
+  }
   const def = getDef(type);
   if (!def) return;
   let v = S.view === 'code' ? 'bb' : S.view;

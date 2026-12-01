@@ -15,6 +15,7 @@ import { arrangeSchematic, rerouteWires } from './autoroute.js';
 import { layoutPCB } from './templates.js';
 import { Builder } from './agent.js';
 import { slug } from './util.js';
+import { fritzingSpecFromFzp } from './fzparts.js';
 
 // ───────── zip ─────────
 export function unzip(buf) {
@@ -211,7 +212,12 @@ export function importFritzing(buf, fileName = 'sketch.fzz') {
   const root = kids(parseXML(xml)).find(n => n.tag === 'module');
   if (!root) throw new Error('Not a Fritzing sketch');
   const embedded = new Map();
-  for (const [n, data] of Object.entries(files)) if (n.endsWith('.fzp') && data) { const f = parseFzp(data.toString('utf8')); if (f) embedded.set(f.moduleId, f); }
+  const embeddedSvgs = {};
+  for (const [n, data] of Object.entries(files)) {
+    const m = /^svg\.(\w+)\.(.+\.svg)$/i.exec(n);
+    if (m && data) embeddedSvgs[`${m[1]}/${m[2]}`] = data.toString('utf8');
+  }
+  for (const [n, data] of Object.entries(files)) if (n.endsWith('.fzp') && data) { const raw = data.toString('utf8'); const f = parseFzp(raw); if (f) { f.raw = raw; embedded.set(f.moduleId, f); } }
 
   const cache = new Map();
   const getFzp = (moduleId, p) => {
@@ -220,7 +226,7 @@ export function importFritzing(buf, fileName = 'sketch.fzz') {
     if (!f) {
       const idx = fzpIndex();
       const file = idx.get(moduleId) || (p && idx.get('file:' + path.basename(p)));
-      if (file) try { f = parseFzp(fs.readFileSync(file, 'utf8')); } catch { f = null; }
+      if (file) try { const raw = fs.readFileSync(file, 'utf8'); f = parseFzp(raw); f.raw = raw; } catch { f = null; }
     }
     cache.set(moduleId, f);
     return f;
@@ -274,6 +280,15 @@ export function importFritzing(buf, fileName = 'sketch.fzz') {
       const mappedFrac = f.connectors.length ? Object.keys(map).length / f.connectors.length : 1;
       const needed = getDef(type).board ? 0.6 : 1;
       if (mappedFrac < needed) type = undefined;
+    }
+    if (type === undefined && f.raw) {
+      // use the part exactly as Fritzing draws it (its own breadboard / schematic / PCB artwork)
+      try {
+        const spec = fritzingSpecFromFzp(f.raw, { svgs: embeddedSvgs });
+        if (!customs.has(spec.type)) { b.apply([{ op: 'defineType', spec }]); customs.set(spec.type, spec); report.fritzingParts = report.fritzingParts || []; report.fritzingParts.push(spec.title); }
+        type = spec.type;
+        map = Object.fromEntries(f.connectors.filter(c => spec.pins.some(p => p.id === c.id)).map(c => [c.id, c.id]));
+      } catch { /* fall back to a generated part */ }
     }
     if (type === undefined) {
       // generate a custom part type from the Fritzing definition

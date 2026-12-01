@@ -21,6 +21,7 @@ import { placeOnBreadboardOps, connectOps, bendLegOps } from '../core/agent.js';
 import { TEMPLATES, buildTemplate } from '../core/templates.js';
 import { gerberZip } from '../core/gerber.js';
 import { importFritzing } from '../core/fritzing.js';
+import { searchFritzing, fritzingSpec, fritzingThumb, fritzingAvailable } from '../core/fzparts.js';
 import { slug, VIEWS, clone } from '../core/util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -308,6 +309,19 @@ async function api(req, res, url) {
       return send(res, 200, { type: spec.type, title: def.title, pins: def.pins.map(p => `${p.id} (${p.name})`), rev });
     }
     if (M === 'DELETE' && parts[1]) { delete myParts[decodeURIComponent(parts[1])]; saveParts(); broadcast('parts', {}); return send(res, 200, { ok: true }); }
+  }
+
+  if (parts[0] === 'fritzing-parts') {
+    if (!fritzingAvailable()) return send(res, 200, { available: false, parts: [] });
+    if (parts[1] === 'thumb') { const svg = fritzingThumb(q.get('id')); if (!svg) throw httpError(404, 'no artwork'); return send(res, 200, svg, 'image/svg+xml', { 'Cache-Control': 'max-age=86400' }); }
+    if (parts[1] === 'define' && M === 'POST') {
+      const spec = fritzingSpec(body.moduleId);
+      registerCustom(spec);
+      let rev;
+      if (body.project) { const p = getProject(body.project); commit(p, [{ op: 'defineType', spec }], { ...meta, label: `Use Fritzing part ${spec.title}` }); rev = p.rev; }
+      return send(res, 200, { type: spec.type, title: spec.title, pins: spec.pins.map(p => `${p.id} (${p.name})`), views: Object.keys(spec.views), spec: body.withSpec ? spec : undefined, rev });
+    }
+    return send(res, 200, { available: true, parts: searchFritzing(q.get('q') || '', Number(q.get('limit')) || 60) });
   }
 
   if (parts[0] === 'templates') return send(res, 200, Object.entries(TEMPLATES).map(([id, t]) => ({ id, title: t.title, description: t.description })));

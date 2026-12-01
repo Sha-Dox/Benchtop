@@ -6,7 +6,7 @@ import modules from './parts/modules.js';
 import boards2 from './parts/boards2.js';
 import extra from './parts/extra.js';
 
-export const CATEGORIES = ['My Parts', 'Breadboards', 'Basic', 'Input', 'Output', 'Displays', 'Power', 'Microcontrollers', 'ICs', 'Modules', 'Connectors', 'Tools', 'Schematic', 'PCB'];
+export const CATEGORIES = ['My Parts', 'Fritzing', 'Breadboards', 'Basic', 'Input', 'Output', 'Displays', 'Power', 'Microcontrollers', 'ICs', 'Modules', 'Connectors', 'Tools', 'Schematic', 'PCB'];
 
 const ALL = [...boards2, ...basic, ...ics, ...boards, ...modules, ...extra];
 export const LIB = {};

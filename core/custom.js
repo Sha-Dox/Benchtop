@@ -8,6 +8,7 @@ const COLORS = { Blue: '#1f5fa8', Green: '#2b7a3d', Red: '#c62828', Black: '#222
 export const PACKAGES = ['module', 'dip', 'two-lead', 'header'];
 
 export function normalizeSpec(spec) {
+  if (spec?.kind === 'fritzing') return { ...spec, type: /^fz-[a-z0-9-]+$/.test(spec.type) ? spec.type : 'fz-' + slug(spec.moduleId || spec.title) };
   const s = { ...spec };
   s.title = String(s.title || 'My part').slice(0, 60);
   s.type = s.type && /^custom-[a-z0-9-]+$/.test(s.type) ? s.type : 'custom-' + slug(s.title);
@@ -34,7 +35,33 @@ function guessKind(n) {
   return 'io';
 }
 
+function fritzingDef(spec) {
+  const kindOf = n => /^(gnd|ground|vss|-)$/i.test(n) ? 'gnd' : /^(vcc|vdd|vin|5v|3v3|3\.3v|v\+|\+5v|vbat|\+)$/i.test(n) ? 'power' : 'io';
+  const def = {
+    type: spec.type, title: spec.title, category: 'Fritzing', prefix: spec.prefix || 'U', custom: true, spec,
+    description: spec.description, keywords: 'fritzing ' + spec.title + ' ' + (spec.family || ''),
+    props: [], value: () => spec.label,
+    pins: spec.pins.map(p => ({ id: p.id, name: p.name, kind: kindOf(p.name), ...(p.desc ? { desc: p.desc } : {}) })),
+    buses: spec.buses || [],
+    views: ['bb', 'sch', 'pcb'].filter(v => spec.views[v]),
+  };
+  for (const v of def.views) {
+    const vw = spec.views[v];
+    def[v] = () => {
+      const g = { svg: `<image href="${vw.image}" x="${vw.x}" y="${vw.y}" width="${vw.w}" height="${vw.h}" preserveAspectRatio="none"/>`, pins: vw.pins, box: [vw.x, vw.y, vw.w, vw.h] };
+      if (v === 'pcb') {
+        g.pads = {};
+        for (const [id, pt] of Object.entries(vw.pins)) g.pads[id] = vw.pads?.[id] || { x: pt[0], y: pt[1], shape: 'circle', w: 7, h: 7, drill: 3.8 };
+        g.silk = '';
+      }
+      return g;
+    };
+  }
+  return def;
+}
+
 export function buildCustomDef(raw) {
+  if (raw?.kind === 'fritzing') return fritzingDef(normalizeSpec(raw));
   const spec = normalizeSpec(raw);
   const n = spec.pins.length;
   const ids = spec.pins.map((_, i) => String(i + 1));
