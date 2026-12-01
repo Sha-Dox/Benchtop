@@ -25,13 +25,13 @@ library, live DC simulation, Arduino code upload — that AI agents (Claude Code
 | **Parts editor** | **+ New part**: name, pins, package (module / DIP chip / two-lead / header), colour and an optional picture → a reusable part in *My Parts* with breadboard, schematic and PCB views. |
 | **Fritzing import** | Open `.fzz`/`.fz` sketches: parts are resolved through Fritzing's own part definitions (installed app + parts embedded in the file), mapped to Benchtop parts or turned into custom parts, then the breadboard layout (holes, bent legs, jumper wires), schematic, PCB and Arduino code are rebuilt. |
 | **Check** | Plain-English problems: LED without resistor, shorts, reversed parts, unconnected pins, mixed supply voltages, unrouted connections, PCB clearance, parts off the board. |
-| **Parts** | 88 built-in parts (plus your own): passives, LEDs (incl. RGB, IR), switches, transistors/MOSFETs, regulators, batteries/supplies, motors/servo/stepper, displays (LCD, OLED, 7-segment), sensors (ultrasonic, DHT, PIR, IMU, BME280…), radio (HC-05, nRF24, RFID, GPS), ICs (555, 595, L293D, ATmega328P…), boards (Uno, Nano, Mega, ESP32, Pico, D1 mini), plus **Generic IC** and **Custom Module** for anything else. |
+| **Parts** | 89 built-in parts (plus your own): passives, LEDs (incl. RGB, IR), switches, transistors/MOSFETs, regulators, batteries/supplies, motors/servo/stepper, displays (LCD, OLED, 7-segment), sensors (ultrasonic, DHT, PIR, IMU, BME280…), radio (HC-05, nRF24, RFID, GPS), ICs (555, 595, L293D, ATmega328P…), boards (Uno, Nano, Mega, ESP32, Pico, D1 mini), plus **Generic IC** and **Custom Module** for anything else. |
 | **Export** | PNG/SVG of each view, Gerber zip, BOM CSV, netlist JSON, SPICE, `.ino`, project file. |
 | **Editing** | Undo/redo (shared with agents), copy/paste/duplicate, rotate/flip, multi-select, notes, keyboard shortcuts (`?`). |
 
 ## For AI agents
 
-See **[AGENTS.md](AGENTS.md)**. Quick start:
+See **[AGENTS.md](AGENTS.md)** and the feature-by-feature **[Fritzing parity table](docs/FRITZING-PARITY.md)**. Quick start:
 
 ```bash
 claude mcp add benchtop -s user -- node ~/Benchtop/mcp/mcp.js   # MCP (30 tools)

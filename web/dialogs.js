@@ -119,6 +119,7 @@ export function exportMenu(btn) {
   menu(r.left, r.bottom + 6, [
     { header: 'Images' },
     { label: 'Breadboard view (PNG)', act: dl('bb.png') }, { label: 'Schematic (PNG)', act: dl('sch.png') }, { label: 'PCB view (PNG)', act: dl('pcb.png') },
+    { label: 'Print / save as PDF (current view)…', act: () => { const v = ['bb', 'sch', 'pcb'].includes(S.view) ? S.view : 'bb'; const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print', 'err'); fetch(base + v + '.svg').then(r => r.text()).then(svg => { w.document.write(`<!doctype html><title>${esc(S.doc.name)}</title><style>@page{margin:12mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}`); w.document.close(); setTimeout(() => w.print(), 300); }); } },
     { label: 'Breadboard / Schematic / PCB (SVG)…', act: () => { dl('bb.svg')(); setTimeout(dl('sch.svg'), 300); setTimeout(dl('pcb.svg'), 600); } },
     { sep: true }, { header: 'Manufacturing' },
     { label: 'Gerber files for PCB factory (.zip)', act: dl('gerber.zip') },

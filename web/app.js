@@ -366,6 +366,19 @@ const commands = {
     for (const n of Object.values(S.doc.notes)) if (n.view === v) S.sel.notes.add(n.id);
     bus.emit('selection');
   },
+  align(how) {
+    const v = S.view, ids = [...S.sel.parts].filter(id => partInView(S.doc.parts[id], v));
+    if (ids.length < 2) return toast('Select two or more parts to align');
+    const boxes = Object.fromEntries(ids.map(id => [id, partBox(S.doc.parts[id], v)]));
+    const all = Object.values(boxes);
+    const ref = { left: Math.min(...all.map(b => b[0])), right: Math.max(...all.map(b => b[0] + b[2])), top: Math.min(...all.map(b => b[1])), bottom: Math.max(...all.map(b => b[1] + b[3])) };
+    ref.hcenter = (ref.left + ref.right) / 2; ref.vcenter = (ref.top + ref.bottom) / 2;
+    const ops = ids.map(id => { const b = boxes[id], pl = placement(S.doc.parts[id], v); let dx = 0, dy = 0;
+      if (how === 'left') dx = ref.left - b[0]; if (how === 'right') dx = ref.right - (b[0] + b[2]); if (how === 'hcenter') dx = ref.hcenter - (b[0] + b[2] / 2);
+      if (how === 'top') dy = ref.top - b[1]; if (how === 'bottom') dy = ref.bottom - (b[1] + b[3]); if (how === 'vcenter') dy = ref.vcenter - (b[1] + b[3] / 2);
+      return { op: 'movePart', id, view: v, x: pl.x + dx, y: pl.y + dy }; });
+    commit(ops, 'Align ' + how);
+  },
   front() {
     const z = Math.max(0, ...Object.values(S.doc.parts).map(p => p.z || 0)) + 1;
     for (const id of S.sel.parts) S.doc.parts[id].z = z;
@@ -430,6 +443,7 @@ bus.on('context', (e, hit) => {
       { label: 'Rotate right', k: 'R', icon: ICON.rotR, act: commands.rotate }, { label: 'Rotate left', k: '⇧R', icon: ICON.rotL, act: commands['rotate-ccw'] });
     if (S.view !== 'bb') items.push({ label: 'Flip', icon: ICON.flip, act: commands.flip });
     if (p.legs) items.push({ label: 'Straighten legs', act: () => commit([{ op: 'updatePart', id, legs: null }], 'Straighten legs') });
+    if (S.sel.parts.size > 1) items.push({ header: 'Align' }, ...[['left', 'Left edges'], ['hcenter', 'Centres (horizontal)'], ['right', 'Right edges'], ['top', 'Top edges'], ['vcenter', 'Centres (vertical)'], ['bottom', 'Bottom edges']].map(([k, l]) => ({ label: l, act: () => commands.align(k) })), { sep: true });
     items.push({ label: 'Duplicate', k: '⌘D', icon: ICON.copy, act: commands.duplicate }, { label: 'Bring to front', act: commands.front }, { label: 'Show in other views', act: () => showElsewhere(id) }, { sep: true }, { label: 'Delete', k: '⌫', icon: ICON.trash, danger: true, act: commands.delete });
   } else if (hit.kind === 'wire' || hit.kind === 'handle') {
     const w = S.doc.wires[hit.wire];

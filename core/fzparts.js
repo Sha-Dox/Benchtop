@@ -215,7 +215,7 @@ export function fritzingSpecFromFzp(xml, opts = {}) {
     const local = {};
     for (const [id, [x, y]] of Object.entries(pins)) {
       let lx = x - ox, ly = y - oy;
-      if (grid) { const gx = Math.round(lx / grid) * grid, gy = Math.round(ly / grid) * grid; if (Math.abs(gx - lx) < 2.2 && Math.abs(gy - ly) < 2.2) { lx = gx; ly = gy; } }
+      if (grid) { const gx = Math.round(lx / grid) * grid, gy = Math.round(ly / grid) * grid; if (Math.abs(gx - lx) < 4.6 && Math.abs(gy - ly) < 4.6) { lx = gx; ly = gy; } }
       local[id] = [Math.round(lx * 100) / 100, Math.round(ly * 100) / 100];
     }
     const localPads = {};
@@ -223,7 +223,7 @@ export function fritzingSpecFromFzp(xml, opts = {}) {
     const dataUrl = 'data:image/svg+xml;base64,' + Buffer.from(text.replace(/<\?xml[^>]*\?>/, '')).toString('base64');
     views[v] = { image: dataUrl, x: -ox, y: -oy, w: g.w, h: g.h, pins: local, ...(v === 'pcb' ? { pads: localPads } : {}) };
   }
-  if (!views.bb && !views.sch) throw new Error(`Fritzing part "${title}" has no artwork Benchtop can read`);
+  if (!Object.keys(views).length) throw new Error(`Fritzing part "${title}" has no artwork Benchtop can read`);
   return {
     kind: 'fritzing', type: 'fz-' + slug(mod.attrs.moduleId).slice(0, 50), moduleId: mod.attrs.moduleId,
     title: title.slice(0, 60), label: (props.chip || props['part number'] || props.family || title).slice(0, 16),
