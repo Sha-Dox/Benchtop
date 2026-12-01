@@ -6,6 +6,7 @@ import { partInner, partLabelSVG, wireSVG, ratsnestSVG, noteSVG, junctions, part
 import { connectedInView, splitKey } from '/core/netlist.js';
 import { fillSVG } from '/core/fill.js';
 import { autoWireColor } from '/core/agent.js';
+import { routeOne } from '/core/autoroute.js';
 import { transformAttr, xform, snap, dist, distToSeg, esc, r2, formatValue, uid, clone } from '/core/util.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -571,6 +572,8 @@ export class Canvas {
         const pts = this.routeShape(apos, bpos).slice(1, -1).map(p => ({ x: r2(p[0]), y: r2(p[1]) }));
         const op = { op: 'addWire', view: v, a, b, points: pts };
         if (v === 'bb') op.color = this.wireColorFor(d.from, d.target) || bus.wireColor || '#2d63c8';
+        // neat cables: route the new breadboard wire around parts (toolbar toggle)
+        if (v === 'bb' && a.part && b.part && localStorage.getItem('bt.neat') !== '0') { try { const r = routeOne(S.doc, 'bb', a, b); if (r?.length === 1) op.points = r[0].points; } catch { /* keep straight */ } }
         if (v === 'pcb') { op.layer = S.pcbLayer; op.width = 2.4; }
         const res = commit([op], 'Add wire');
         if (res) { clearSel(); S.sel.wires.add(res[0].id); bus.emit('selection'); this.render(); }

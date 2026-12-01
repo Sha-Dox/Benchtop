@@ -19,18 +19,13 @@ class Heap {
 const DIRS = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]; // 1..4 = L R U D
 
 export function autoroute(doc, view, opts = {}) {
-  if (view === 'bb') {
-    // breadboard: one jumper wire per remaining ratsnest connection (red/black for power/ground)
-    const lines = ratsnest(doc, 'bb', computeNets(doc));
-    const ops = lines.map(l => { const [pa, na] = splitKey(l.a), [pb, nb] = splitKey(l.b); return { op: 'addWire', view: 'bb', a: { part: pa, pin: na }, b: { part: pb, pin: nb }, color: /GND/i.test(l.net) ? '#262626' : /^(5V|3V3|VCC|VIN|\+)/i.test(l.net) ? '#d9363e' : '#2d63c8' }; });
-    return { ops, routed: ops.length, failed: [] };
-  }
-  if (view !== 'sch' && view !== 'pcb') throw new Error('Autoroute works in the breadboard, schematic and PCB views');
+  if (!['bb', 'sch', 'pcb'].includes(view)) throw new Error('Autoroute works in the breadboard, schematic and PCB views');
+  const schLike = view !== 'pcb'; // breadboard cables follow the schematic rules (may cross, never overlap)
   const nc = computeNets(doc);
   const exclude = new Set(opts.exclude || []);
   const lines = (opts.lines || ratsnest(doc, view, nc)).slice().sort((a, b) => Math.hypot(a.pa[0] - a.pb[0], a.pa[1] - a.pb[1]) - Math.hypot(b.pa[0] - b.pb[0], b.pa[1] - b.pb[1]));
   if (!lines.length) return { ops: [], routed: 0, failed: [] };
-  const cell = view === 'pcb' ? 5 : 10;
+  const cell = view === 'sch' ? 10 : 5;
   const layers = view === 'pcb' ? 2 : 1;
   const vc = nc.perView[view];
 
@@ -60,7 +55,7 @@ export function autoroute(doc, view, opts = {}) {
     if (c < 0 || r < 0 || c >= cols || r >= rows) return;
     const i = idx(c, r, l);
     if (owner[i] === -1) return;
-    if (owner[i] && owner[i] !== own) { owner[i] = -1; return; }
+    if (owner[i] && owner[i] !== own && owner[i] !== -2) { owner[i] = -1; return; }
     owner[i] = own; dirm[i] |= dm;
   };
 
@@ -75,11 +70,12 @@ export function autoroute(doc, view, opts = {}) {
     if (!partInView(part, view)) continue;
     const def = getDef(part.type);
     if (def.pcbBoard) continue;
-    if (view === 'sch') {
+    if (schLike) {
+      if (view === 'bb' && (def.breadboard || def.views.length === 1)) continue;
       const b = partBox(part, view);
-      const shrink = 4;
+      const shrink = view === 'bb' ? 2 : 4;
       for (let x = Math.ceil((b[0] + shrink - ox) / cell); x * cell + ox <= b[0] + b[2] - shrink; x++)
-        for (let y = Math.ceil((b[1] + shrink - oy) / cell); y * cell + oy <= b[1] + b[3] - shrink; y++) if (x >= 0 && y >= 0 && x < cols && y < rows) owner[idx(x, y)] = -1;
+        for (let y = Math.ceil((b[1] + shrink - oy) / cell); y * cell + oy <= b[1] + b[3] - shrink; y++) if (x >= 0 && y >= 0 && x < cols && y < rows) owner[idx(x, y)] = view === 'bb' ? -2 : -1; // bb: cables may drape over parts (costly)
     } else {
       const g = geom(part.type, part.props, 'pcb');
       for (const [id, pad] of Object.entries(g.pads || {})) {
@@ -101,7 +97,12 @@ export function autoroute(doc, view, opts = {}) {
     }
   }
   // schematic pins
-  if (view === 'sch') for (const [k, pos] of vc.pins) { const [c, r] = cellOf(pos); if (c >= 0 && r >= 0 && c < cols && r < rows) { const i = idx(c, r); owner[i] = owner[i] === -1 ? keyNet(k) : (owner[i] && owner[i] !== keyNet(k) ? -1 : keyNet(k)); dirm[i] = 3; } }
+  const usedHole = k => nc.pinNet.has(k);
+  if (schLike) for (const [k, pos] of vc.pins) {
+    if (view === 'bb' && getDef(doc.parts[splitKey(k)[0]].type).breadboard && !usedHole(k)) continue; // empty holes: cables pass over them
+    const [c, r] = cellOf(pos);
+    if (c >= 0 && r >= 0 && c < cols && r < rows) { const i = idx(c, r); owner[i] = owner[i] < 0 ? keyNet(k) : (owner[i] && owner[i] !== keyNet(k) ? -1 : keyNet(k)); dirm[i] = 3; }
+  }
 
   // existing wires
   const wireNet = new Map();
@@ -125,12 +126,12 @@ export function autoroute(doc, view, opts = {}) {
 
   const ops = [], failed = [];
   let routed = 0;
-  const bendCost = view === 'sch' ? 3 : 1.5, viaCost = 12;
+  const bendCost = view === 'pcb' ? 1.5 : 3, viaCost = 12;
 
   for (const line of lines) {
     const own = netId(nc.pinNet.get(line.a));
     const [sc, sr] = cellOf(line.pa), [tc, tr] = cellOf(line.pb);
-    const passable = (i) => owner[i] === 0 || owner[i] === own;
+    const passable = (i) => owner[i] === 0 || owner[i] === own || owner[i] === -2;
     const startLayers = view === 'pcb' ? [0, 1] : [0];
     const S = layers * N * 5;
     const gcost = new Float32Array(S).fill(Infinity);
@@ -154,9 +155,9 @@ export function autoroute(doc, view, opts = {}) {
         if (nc2 < 0 || nr < 0 || nc2 >= cols || nr >= rows) continue;
         const ni = idx(nc2, nr, l);
         const isTarget = nc2 === tc && nr === tr;
-        let cost = 1 + (dir && dir !== d ? bendCost : 0);
+        let cost = 1 + (dir && dir !== d ? bendCost : 0) + (owner[ni] === -2 ? 4 : 0);
         if (!passable(ni) && !isTarget) {
-          if (view === 'sch' && owner[ni] > 0) {
+          if (schLike && owner[ni] > 0) {
             const horiz = d <= 2;
             const used = dirm[ni];
             if ((horiz && (used & 1)) || (!horiz && (used & 2))) continue;
@@ -164,7 +165,7 @@ export function autoroute(doc, view, opts = {}) {
             cost += 4;
           } else continue;
         }
-        if (view === 'sch' && dir && dir !== d && owner[i] > 0 && owner[i] !== own) continue;
+        if (schLike && dir && dir !== d && owner[i] > 0 && owner[i] !== own) continue;
         const ns = ni * 5 + d;
         const ng = g0 + cost;
         if (ng < gcost[ns]) { gcost[ns] = ng; prev[ns] = st; heap.push(ng + Math.abs(tc - nc2) + Math.abs(tr - nr), ns); }
@@ -179,7 +180,10 @@ export function autoroute(doc, view, opts = {}) {
       }
     }
     if (goal < 0 && opts.debug) opts.debug({ owner, dirm, cols, rows, cellOf, own, sc, sr, tc, tr, N });
-    if (goal < 0) { failed.push(`${label(doc, line.a)} → ${label(doc, line.b)}`); if (opts.onFail) opts.onFail(line, ops); continue; }
+    if (goal < 0) {
+      if (view === 'bb' && !opts.onFail && !opts.lines) { const [pa, na] = splitKey(line.a), [pb, nb] = splitKey(line.b); ops.push({ op: 'addWire', view, a: { part: pa, pin: na }, b: { part: pb, pin: nb }, color: cableColor(line.net) }); routed++; continue; }
+      failed.push(`${label(doc, line.a)} → ${label(doc, line.b)}`); if (opts.onFail) opts.onFail(line, ops); continue;
+    }
     // reconstruct
     const cells = [];
     for (let s = goal; s >= 0; s = prev[s]) { const i = Math.floor(s / 5); cells.push([i % N % cols, Math.floor((i % N) / cols), Math.floor(i / N)]); }
@@ -210,6 +214,7 @@ export function autoroute(doc, view, opts = {}) {
         .filter((p, k, arr) => !(k === 0 && ri === 0 && Math.hypot(p[0] - line.pa[0], p[1] - line.pa[1]) < 0.5) && !(k === arr.length - 1 && last && Math.hypot(p[0] - line.pb[0], p[1] - line.pb[1]) < 0.5));
       const op = { op: 'addWire', view, a: startEnd, b: endRef, points: pointsOnly.map(p => ({ x: r2(p[0]), y: r2(p[1]) })) };
       if (line.wire) { op.color = line.wire.color; if (line.wire.width && view !== 'pcb') op.width = line.wire.width; }
+      else if (view === 'bb') op.color = cableColor(line.net);
       if (view === 'pcb') { op.layer = run[0][2] === 1 ? 'bottom' : 'top'; op.width = opts.width || 2.4; }
       ops.push(op);
       startEnd = endRef;
@@ -217,11 +222,13 @@ export function autoroute(doc, view, opts = {}) {
       if (view === 'pcb') for (const [c, r] of [run[0], run[run.length - 1]]) for (let l = 0; l < 2; l++) mark(c, r, l, own, 3);
     });
     // mark directions for sch crossing rules
-    if (view === 'sch') rasterize(simplify(cells.map(([c, r]) => center(c, r))), 0, own);
+    if (schLike) rasterize(simplify(cells.map(([c, r]) => center(c, r))), 0, own);
     routed++;
   }
   return { ops, routed, failed };
 }
+
+function cableColor(net) { return /GND/i.test(net || '') ? '#262626' : /^(5V|3V3|VCC|VIN|9V|12V|\+)/i.test(net || '') ? '#d9363e' : '#2d63c8'; }
 
 function simplify(pts) {
   if (pts.length < 3) return pts;

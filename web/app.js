@@ -146,6 +146,7 @@ function renderToolbar() {
   if (v === 'sch') h += `<button data-tb="arrange" title="Lay the symbols out tidily">${ICON.arrange} Arrange</button>`;
   h += `<button data-tb="autoroute" title="Draw all dashed connections automatically">${ICON.route} Autoroute</button>`;
   if (v === 'sch') h += `<button data-tb="tidy" title="Re-draw every wire neatly around the symbols">${ICON.grid} Tidy wires</button>`;
+  if (v === 'bb') h += `<button data-tb="neat" class="${localStorage.getItem('bt.neat') !== '0' ? 'on' : ''}" title="Route new wires neatly around parts">${ICON.route} Neat cables</button>`;
   if (v === 'bb') h += `<button data-tb="breadboard" title="Add a breadboard">${ICON.bb} Breadboard</button>`;
   h += `<button data-tb="note" title="Add a note (N)">${ICON.note} Note</button><button data-tb="fit" title="Fit (F)">${ICON.fit}</button>`;
   tb.innerHTML = h;
@@ -155,6 +156,7 @@ $('#viewToolbar').addEventListener('click', e => {
   if (!b) return;
   const a = b.dataset.tb;
   if (a === 'layer-top' || a === 'layer-bottom') { S.pcbLayer = a.slice(6); renderToolbar(); canvas.render(); toast(`New traces go on the ${S.pcbLayer} layer`); }
+  if (a === 'neat') { const on = localStorage.getItem('bt.neat') === '0'; localStorage.setItem('bt.neat', on ? '1' : '0'); renderToolbar(); toast(on ? 'New breadboard wires are routed neatly around parts' : 'New breadboard wires are drawn straight'); }
   if (a === 'board') bus.emit('add-part', 'pcb-board');
   if (a === 'breadboard') bus.emit('add-part', 'breadboard');
   if (a === 'note') addNote();

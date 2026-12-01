@@ -66,8 +66,8 @@ export async function runSelfTest() {
   const ok = results.filter(x => x[1]).length;
   const box = document.createElement('div');
   box.id = 'selftest';
-  box.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:99;background:#fff;border:1px solid #ccd;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:14px 18px;font:13px -apple-system;min-width:380px';
-  box.innerHTML = `<b>Self-test: ${ok}/${results.length} passed</b><button style="float:right" onclick="this.parentNode.remove()">×</button>` + results.map(([n, p, d]) => `<div style="color:${p ? '#11673a' : '#b3261e'}">${p ? '✓' : '✗'} ${n}${d ? ` <span style="color:#889">— ${d}</span>` : ''}</div>`).join('');
+  box.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:99;background:#fff;border:1px solid #ccd;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:14px 18px;font:13px/1.55 var(--font);color:var(--text);min-width:380px';
+  box.innerHTML = `<b>Self-test: ${ok}/${results.length} passed</b><button class="btn small" style="float:right" onclick="this.parentNode.remove()">×</button>` + results.map(([n, p, d]) => `<div style="color:${p ? '#11673a' : '#b3261e'}">${p ? '✓' : '✗'} ${n}${d ? ` <span style="color:#889">— ${d}</span>` : ''}</div>`).join('');
   document.body.appendChild(box);
   window.selftestResult = { ok, total: results.length, results };
   console.log('[selftest]', JSON.stringify(window.selftestResult));

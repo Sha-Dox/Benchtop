@@ -207,7 +207,12 @@ export function fritzingSpecFromFzp(xml, opts = {}) {
         pads[c.id] = { x: pt[0], y: pt[1], shape: isCircle ? 'circle' : 'rect', w: isCircle ? outer : pin.box[2] + pin.sw, h: isCircle ? outer : pin.box[3] + pin.sw, drill: isCircle && pin.sw ? Math.max(1.5, 2 * (pin.r - pin.sw / 2)) : 0 };
       }
     }
-    if (!Object.keys(pins).length) continue;
+    if (!Object.keys(pins).length) {
+      // pinless items (board outlines, stand-offs, heatsinks…) still show their artwork
+      const dataUrl0 = 'data:image/svg+xml;base64,' + Buffer.from(text.replace(/<\?xml[^>]*\?>/, '')).toString('base64');
+      views[v] = { image: dataUrl0, x: 0, y: 0, w: g.w, h: g.h, pins: {}, ...(v === 'pcb' ? { pads: {} } : {}) };
+      continue;
+    }
     // origin = first pin; pins that are almost on the 0.1" grid get snapped exactly onto it (so they fit breadboard holes)
     const first = pins[connectors.find(c => pins[c.id])?.id];
     const ox = first[0], oy = first[1];

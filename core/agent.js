@@ -36,8 +36,9 @@ export function connectOps(doc, from, to, opts = {}) {
   if (opts.color) op.color = opts.color;
   if (opts.layer) op.layer = opts.layer;
   if (opts.width) op.width = opts.width;
+  if (view === 'bb' && !opts.color) op.color = autoWireColor(doc, a, b);
   if (opts.points) op.points = opts.points;
-  else if (view === 'sch' && opts.straight !== true && a.part && b.part) {
+  else if ((view === 'sch' || (view === 'bb' && opts.route !== false)) && opts.straight !== true && a.part && b.part) {
     const routed = routeOne(doc, view, a, b);
     if (routed && routed.length === 1) { op.points = routed[0].points; return [op]; }
     // no clean route: a straight line can't accidentally touch other wires' ends
