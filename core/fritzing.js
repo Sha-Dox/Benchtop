@@ -430,6 +430,8 @@ export function importFritzing(buf, fileName = 'sketch.fzz') {
   // anything the breadboard layout couldn't reproduce becomes a jumper wire
   try { b.apply(autorouteBB(b.doc, 'bb').ops); } catch { /* ignore */ }
   for (let pass = 0; pass < 2; pass++) { try { b.apply(autorouteBB(b.doc, 'sch').ops); } catch { /* ignore */ } }
+  // whatever the maze router couldn't fit becomes a plain straight wire, so the schematic is always complete
+  { const { ratsnest: rn, computeNets: cn, splitKey: sk } = NETLIST; const left = rn(b.doc, 'sch', cn(b.doc)); if (left.length) b.apply(left.map(l => { const [pa, na] = sk(l.a), [pb, nb] = sk(l.b); return { op: 'addWire', view: 'sch', a: { part: pa, pin: na }, b: { part: pb, pin: nb } }; })); }
 
   // PCB
   const board = [...partOf.values()].find(p => p.type === 'pcb-board');
@@ -446,3 +448,5 @@ export function importFritzing(buf, fileName = 'sketch.fzz') {
 
 import * as CHECK from './check.js';
 import { bendLegOps as BEND } from './agent.js';
+
+import * as NETLIST from './netlist.js';

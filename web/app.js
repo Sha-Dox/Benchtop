@@ -508,4 +508,5 @@ async function boot() {
   } catch (e) { toast('Could not reach the Benchtop server: ' + e.message, 'err'); }
 }
 boot();
-window.benchtop = { S, canvas, commands, setView };
+window.benchtop = { S, canvas, commands, setView, bus, api, toggleSim, runCheck, doAutoroute, load };
+if (new URLSearchParams(location.search).has('selftest')) import('./selftest.js').then(m => setTimeout(() => m.runSelfTest(), 800));

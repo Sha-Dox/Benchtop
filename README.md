@@ -43,7 +43,8 @@ Agents' edits stream into the open editor live, labelled in a toast, and are und
 ## Develop
 
 ```bash
-node test/run.js        # engine, simulator, router, exports, MCP protocol
+node test/run.js        # engine, simulator, router, exports, Fritzing import, MCP protocol
+open 'http://localhost:47820/?selftest'   # end-to-end UI self-test (drives the real interface in a scratch project)
 ./mac/build.sh          # rebuild + install the Mac app
 ```
 
