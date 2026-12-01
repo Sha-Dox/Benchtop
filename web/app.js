@@ -144,7 +144,7 @@ function renderToolbar() {
     if (!Object.values(S.doc?.parts || {}).some(p => getDef(p.type).pcbBoard)) h += `<button data-tb="board">${ICON.board} Add board</button>`;
   }
   if (v === 'sch') h += `<button data-tb="arrange" title="Lay the symbols out tidily">${ICON.arrange} Arrange</button>`;
-  if (v !== 'bb') h += `<button data-tb="autoroute" title="Draw all dashed connections automatically">${ICON.route} Autoroute</button>`;
+  h += `<button data-tb="autoroute" title="Draw all dashed connections automatically">${ICON.route} Autoroute</button>`;
   if (v === 'sch') h += `<button data-tb="tidy" title="Re-draw every wire neatly around the symbols">${ICON.grid} Tidy wires</button>`;
   if (v === 'bb') h += `<button data-tb="breadboard" title="Add a breadboard">${ICON.bb} Breadboard</button>`;
   h += `<button data-tb="note" title="Add a note (N)">${ICON.note} Note</button><button data-tb="fit" title="Fit (F)">${ICON.fit}</button>`;

@@ -19,7 +19,13 @@ class Heap {
 const DIRS = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]; // 1..4 = L R U D
 
 export function autoroute(doc, view, opts = {}) {
-  if (view !== 'sch' && view !== 'pcb') throw new Error('Autoroute works in the schematic (sch) and PCB (pcb) views');
+  if (view === 'bb') {
+    // breadboard: one jumper wire per remaining ratsnest connection (red/black for power/ground)
+    const lines = ratsnest(doc, 'bb', computeNets(doc));
+    const ops = lines.map(l => { const [pa, na] = splitKey(l.a), [pb, nb] = splitKey(l.b); return { op: 'addWire', view: 'bb', a: { part: pa, pin: na }, b: { part: pb, pin: nb }, color: /GND/i.test(l.net) ? '#262626' : /^(5V|3V3|VCC|VIN|\+)/i.test(l.net) ? '#d9363e' : '#2d63c8' }; });
+    return { ops, routed: ops.length, failed: [] };
+  }
+  if (view !== 'sch' && view !== 'pcb') throw new Error('Autoroute works in the breadboard, schematic and PCB views');
   const nc = computeNets(doc);
   const exclude = new Set(opts.exclude || []);
   const lines = (opts.lines || ratsnest(doc, view, nc)).slice().sort((a, b) => Math.hypot(a.pa[0] - a.pb[0], a.pa[1] - a.pb[1]) - Math.hypot(b.pa[0] - b.pb[0], b.pa[1] - b.pb[1]));

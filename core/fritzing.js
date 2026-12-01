@@ -11,7 +11,7 @@ import { newDoc, applyOps, migrate } from './model.js';
 import { getDef, pinsOf, LIB } from './library.js';
 import { normalizeSpec } from './custom.js';
 import { placeOnBreadboardOps } from './agent.js';
-import { arrangeSchematic, rerouteWires } from './autoroute.js';
+import { arrangeSchematic, rerouteWires, autoroute as autorouteBB } from './autoroute.js';
 import { layoutPCB } from './templates.js';
 import { Builder } from './agent.js';
 import { slug } from './util.js';
@@ -426,6 +426,10 @@ export function importFritzing(buf, fileName = 'sketch.fzz') {
   if (schOps.length) b.apply(schOps);
   b.apply(arrangeSchematic(b.doc));
   try { b.apply(rerouteWires(b.doc, 'sch').ops); } catch { /* keep straight */ }
+
+  // anything the breadboard layout couldn't reproduce becomes a jumper wire
+  try { b.apply(autorouteBB(b.doc, 'bb').ops); } catch { /* ignore */ }
+  for (let pass = 0; pass < 2; pass++) { try { b.apply(autorouteBB(b.doc, 'sch').ops); } catch { /* ignore */ } }
 
   // PCB
   const board = [...partOf.values()].find(p => p.type === 'pcb-board');
