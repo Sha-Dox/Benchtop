@@ -242,7 +242,14 @@ export function fritzingSpecFromFzp(xml, opts = {}) {
 export function fritzingSpec(moduleId) {
   const c = catalog().find(x => x.moduleId === moduleId);
   if (!c) throw new Error(`No Fritzing part "${moduleId}"`);
-  return fritzingSpecFromFzp(fs.readFileSync(c.file, 'utf8'));
+  const xml = fs.readFileSync(c.file, 'utf8');
+  try { return fritzingSpecFromFzp(xml); }
+  catch (e) {
+    // Fritzing draws some generic parts (SIP/DIP/headers) at runtime — use Benchtop's own drawing for those
+    const pins = [...xml.matchAll(/<connector\b[^>]*\bname=["']([^"']*)["']/g)].map(m => ({ name: m[1] }));
+    if (!pins.length) throw e;
+    return { title: c.title, label: c.title.slice(0, 12), package: /dip/i.test(c.moduleId + c.title) && pins.length % 2 === 0 ? 'dip' : 'header', pins, description: `From the Fritzing parts library (${c.family || 'part'}).`, type: 'custom-fzg-' + slug(moduleId).slice(0, 40) };
+  }
 }
 
 export function fritzingThumb(moduleId) {
