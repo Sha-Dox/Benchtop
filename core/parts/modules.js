@@ -227,4 +227,61 @@ const stepper = module({
   sim: () => [load('VCC', 'GND', 60)],
 });
 
-export default [hcsr04, dht, pir, irrecv, sound, soil, joystick, mpu, relay, ws2812, stepper, oled, lcd, lcdi2c, sevenseg];
+
+// 4-digit display on a TM1637 driver board (2-wire: CLK + DIO). The "Display (preview)" text is drawn
+// lit on the digits: up to 4 characters, ':' lights the colon, e.g. "0:23", "F1", "JS", "8888".
+const TM_GLYPH = {
+  '0': 0x3F, O: 0x3F, '1': 0x06, I: 0x06, '2': 0x5B, '3': 0x4F, '4': 0x66, '5': 0x6D, S: 0x6D, s: 0x6D, '6': 0x7D,
+  '7': 0x07, '8': 0x7F, '9': 0x6F, '-': 0x40, _: 0x08, A: 0x77, a: 0x77, b: 0x7C, B: 0x7C, C: 0x39, c: 0x58,
+  d: 0x5E, D: 0x5E, E: 0x79, e: 0x79, F: 0x71, f: 0x71, G: 0x3D, g: 0x3D, H: 0x76, h: 0x74, J: 0x1E, j: 0x1E,
+  L: 0x38, l: 0x38, n: 0x54, N: 0x54, o: 0x5C, P: 0x73, p: 0x73, r: 0x50, R: 0x50, t: 0x78, T: 0x78,
+  U: 0x3E, u: 0x1C, y: 0x6E, Y: 0x6E,
+};
+const TM_SEGS = ['M 3 1.5 L 12 1.5', 'M 13.2 2.6 L 12.4 11.6', 'M 12.2 14.4 L 11.4 23.4', 'M 1.6 24.6 L 10.6 24.6',
+  'M 0.6 23.4 L 1.4 14.4', 'M 1.6 11.6 L 2.4 2.6', 'M 2.2 13 L 11.8 13'];
+export function tmDigits(textIn) {
+  // "0:23" → digits [ ,0,2,3] with the colon on (the colon sits between digit 2 and 3);
+  // without a colon the text is right-aligned like a number ("17" → "  17").
+  const clean = t => [...String(t)].filter(ch => ch !== '.');
+  const raw = String(textIn ?? '');
+  let chars, colon = raw.includes(':');
+  if (colon) {
+    const [l, r] = raw.split(':');
+    const L = clean(l).slice(-2), R = clean(r || '').slice(0, 2);
+    chars = [...Array(2 - L.length).fill(' '), ...L, ...R, ...Array(2 - R.length).fill(' ')];
+  } else {
+    const c = clean(raw);
+    chars = c.length >= 4 ? c.slice(0, 4) : [...Array(4 - c.length).fill(' '), ...c];
+  }
+  return { masks: chars.map(c => TM_GLYPH[c] || 0), colon };
+}
+const tm1637 = module({
+  type: 'tm1637', title: '4-Digit Display (TM1637)', category: 'Displays', ids: ['CLK', 'DIO', 'VCC', 'GND'],
+  kinds: { CLK: 'io', DIO: 'io', VCC: 'power', GND: 'gnd' },
+  descs: { CLK: 'Clock – any digital pin', DIO: 'Data – any digital pin', VCC: '5V', GND: 'GND' },
+  description: '4-digit 7-segment display with a TM1637 driver: only 2 data pins (CLK, DIO). Use the TM1637Display library or a few lines of bit-banging.',
+  keywords: 'tm1637 4 digit four digit 7 segment seven segment clock display numeric module',
+  props: [{ key: 'text', label: 'Display (preview)', kind: 'text', default: '0:23' }],
+  value: p => p.text || '',
+  color: '#1f5fa8', width: 112, height: 50,
+  art: (x0, y0, w, h, p) => {
+    const { masks, colon } = tmDigits(p.text);
+    let s = rect(x0 + 6, y0 + 5, w - 12, h - 15, { fill: '#151515', rx: 1.5 });
+    const dx = 22, sx = x0 + 15, sy = y0 + 9;
+    for (let i = 0; i < 4; i++) {
+      const ox = sx + i * dx + (i >= 2 ? 6 : 0);
+      TM_SEGS.forEach((d, k) => {
+        const on = (masks[i] >> k) & 1;
+        const at = `d="${d}" transform="translate(${ox} ${sy})" stroke-linecap="round" fill="none"`;
+        s += on ? `<path ${at} stroke="#ff3b2f" stroke-opacity="0.35" stroke-width="4.4"/><path ${at} stroke="#ff4a3d" stroke-width="2.6"/>`
+          : `<path ${at} stroke="#3a2020" stroke-width="2.6"/>`;
+      });
+    }
+    const cx = sx + 2 * dx - 1;
+    for (const cy of [sy + 8, sy + 18]) s += circle(cx, cy, 1.5, { fill: colon ? '#ff3b2f' : '#3a2020' });
+    return s;
+  },
+  sim: () => [load('VCC', 'GND', 250)],
+});
+
+export default [hcsr04, dht, pir, irrecv, sound, soil, joystick, mpu, relay, ws2812, stepper, oled, lcd, lcdi2c, sevenseg, tm1637];
